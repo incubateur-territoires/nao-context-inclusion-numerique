@@ -69,7 +69,6 @@ Tables métier gouvernance et ce que l'agent en voit (détail dans `agent/semant
 
 MIN **lit** intensivement `main.*` pour les statistiques et la cartographie, notamment :
 
-- `main.activites_coop` — activités Coop numérique (statistiques médiateurs ; l'agent passe par `llm.activites_coop`)
 - `main.personne`, `min.personne_enrichie` — résolution des filtres médiateurs (l'agent passe par `llm.personne` / `llm.personne_enrichie`)
 - `main.structure_administrative`, `main.lieu_inclusion`, `main.adresse` — structures, lieux, adresses (l'agent passe par `llm.structure_administrative`, `llm.lieu_inclusion`, `llm.adresse`)
 
@@ -86,7 +85,7 @@ Pour l'agent : `main.poste`, `main.contrat`, `main.subvention` et `min.postes_co
 MIN traduit entre deux domaines :
 
 - **SGN** : `ScopeFiltre` (national / département / structure), IDs entiers, labels PascalCase
-- **Coop** : `coop_id` UUID, `activites_coop.type` en lowercase, thématiques human-readable
+- **Coop** : `coop_id` UUID, `coop.activites.type` en lowercase, thématiques en codes snake_case (`banque_et_achats_en_ligne`)
 
 Règle clé pour l'agent : `personne_id`, `coop_id` et `structure_id` bruts **ne doivent jamais apparaître** dans les réponses analytics — MIN les filtre via son ACL ; Nao doit faire de même.
 

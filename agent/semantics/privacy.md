@@ -40,7 +40,6 @@ identifiables.
 | `llm.lieu_inclusion` | `main.lieu_inclusion` | courriels de gestionnaire / référent, `presentation_*`, `import_warnings` ; `nom`, `horaires`, `prise_rdv`, `complement_adresse` masqués (garde site web, téléphone, courriel générique du lieu) |
 | `llm.lieu_appariement` | `main.lieu_appariement` | `decide_par` (courriel du décideur) |
 | `llm.adresse` | `main.adresse` | `nom_voie` mis à NULL quand la valeur importée n'était pas un nom de voie (bloc d'adresse brut avec nom / courriel) |
-| `llm.activites_coop` | `main.activites_coop` | `precisions_demarche` (texte libre saisi par les médiateurs) |
 | `llm.utilisateur` | `min.utilisateur` | nom, prénom, courriels, `sso_id`, téléphone |
 | `llm.membre` | `min.membre` | `contact`, `contact_technique` |
 | `llm.gouvernance` | `min.gouvernance` | `note_privee`, son éditeur ; `note_de_contexte` masquée |
@@ -74,7 +73,7 @@ identifiables.
 ### Sans accès (et sans remplaçant)
 
 `main.personne`, `main.contact`, `main.structure_administrative`,
-`main.lieu_inclusion`, `main.lieu_appariement`, `main.adresse`, `main.activites_coop`, `min.utilisateur`, `min.membre`,
+`main.lieu_inclusion`, `main.lieu_appariement`, `main.adresse`, `min.utilisateur`, `min.membre`,
 `min.personne_enrichie`, `min.contact_membre_gouvernance`,
 `min.gouvernance`, `min.membre_transfert_log`, `min._prisma_migrations`, et tous les schémas
 `source`, `staging`, `audit`, `coop` (lu uniquement à travers `llm.coop_*`), `import`, `api`,

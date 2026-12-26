@@ -29,7 +29,6 @@ INTERDITES = {
     "main.lieu_inclusion",
     "main.lieu_appariement",
     "main.adresse",
-    "main.activites_coop",
     "min.utilisateur",
     "min.membre",
     "min.structure",
@@ -37,6 +36,13 @@ INTERDITES = {
     "min.contact_membre_gouvernance",
     "min.gouvernance",
     "min._prisma_migrations",
+}
+
+# Vues supprimées en base mais encore présentes dans databases/ jusqu'au prochain
+# `nao sync` : retirées de la documentation, tolérées par les contrôles en attendant.
+# Vider l'entrée une fois le sync commité.
+RETIREES = {
+    "llm.activites_coop",  # V208 dataspace (#2015)
 }
 
 SCHEMAS_INTERDITS = {"source", "staging", "audit", "coop", "import", "api", "dataviz", "auth"}
@@ -129,7 +135,7 @@ def check_docs() -> list[str]:
         elif fichier not in rules:
             erreurs.append(f"RULES.md : {fichier} non référencé")
     for table in sorted(tables_synchronisees()):
-        if table.startswith("llm.") and f"`{table}`" not in privacy:
+        if table.startswith("llm.") and table not in RETIREES and f"`{table}`" not in privacy:
             erreurs.append(f"privacy.md : {table} non documentée")
     for mot in ("Tier 1", "Tier 2", "Refuser toute"):
         if mot in rules or mot in privacy:
@@ -169,7 +175,7 @@ def check_base(include: list[str], exclude: list[str]) -> list[str]:
         elif not correspond(table, include) and not correspond(table, exclude):
             erreurs.append(f"base : nao_ro lit {table}, absente de include (à ajouter ou à révoquer)")
     for table in sorted(tables_synchronisees()):
-        if table not in lisibles:
+        if table not in lisibles and table not in RETIREES:
             erreurs.append(f"base : {table} synchronisée mais plus lisible par nao_ro")
     return erreurs
 

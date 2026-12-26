@@ -47,8 +47,8 @@ Chemin d'un fichier de table : `databases/type=postgres/database=dataspace_prod/
 
 | On parle de… | Table |
 |--------------|-------|
-| activité de **coordination**, CRA coordo, animation / événement / partenariat d'un coordinateur | `llm.coop_activite_coordination` (jamais `llm.activites_coop`) |
-| activité de **médiation**, accompagnement, atelier, démarche d'un médiateur | `llm.activites_coop` (agrégat entrepôt) ou `llm.coop_activites` (détail Coop) |
+| activité de **coordination**, CRA coordo, animation / événement / partenariat d'un coordinateur | `llm.coop_activite_coordination` (jamais `llm.coop_activites`) |
+| activité de **médiation**, accompagnement, atelier, démarche d'un médiateur | `llm.coop_activites` (rattachement au lieu, à la personne ou à l'employeuse : recette dans `agent/semantics/coop.md`) |
 | bénéficiaire, usager accompagné | `llm.coop_beneficiaires`, `llm.coop_accompagnements` |
 | compte Coop, inscription, onboarding | `llm.coop_users` |
 | médiateur / coordinateur (profil Coop) | `llm.coop_mediateurs` / `llm.coop_coordinateurs` |
@@ -81,7 +81,7 @@ réinterpréter. Les formules les plus demandées :
 | Financements Conseiller numérique versés / conventionnés | `min.postes_conseiller_numerique_synthese` : versé = `SUM(montant_versement_cumule)`, conventionné = `SUM(montant_subvention_cumule)` |
 | Enveloppes Conseiller numérique (consommation) | enveloppes `libelle LIKE 'Conseiller Numérique%'` ; consommation = `SUM(main.subvention.montant_subvention_v2)` pour « Renouvellement », `SUM(montant_subvention_v1)` pour « Plan France Relance » ; plafond = `montant` de l'enveloppe |
 | Feuilles de route avec demandes | feuilles ayant au moins une action avec au moins une `demande_de_subvention` |
-| Accompagnements (page statistiques) | **toujours `llm.coop_activites` et `llm.coop_accompagnements`, jamais `llm.activites_coop`** (projection entrepôt incomplète, environ 10 % de lignes en moins) ; activités non supprimées, `date` entre 2020-11-17 et aujourd'hui ; un accompagnement = une ligne de `llm.coop_accompagnements` (équivalent : `SUM(accompagnements_count)`) ; toute répartition (durée, type de lieu, thématique, matériel, canal) est **pondérée par `accompagnements_count`**, jamais un simple comptage d'activités |
+| Accompagnements (page statistiques) | **toujours `llm.coop_activites` et `llm.coop_accompagnements`** ; activités non supprimées, `date` entre 2020-11-17 et aujourd'hui ; un accompagnement = une ligne de `llm.coop_accompagnements` (équivalent : `SUM(accompagnements_count)`) ; toute répartition (durée, type de lieu, thématique, matériel, canal) est **pondérée par `accompagnements_count`**, jamais un simple comptage d'activités |
 | Bénéficiaires | `COUNT(DISTINCT beneficiaire_id)` via `llm.coop_accompagnements` sur ces activités ; « suivis » = `anonyme = false` ; répartitions par `genre`, `statut_social`, **`tranche_age_derivee`** (pas `tranche_age`) |
 | Durées | tranches `[0,30[`, `[30,60[`, `[60,120[`, `120+` minutes sur `duree`, pondérées par `accompagnements_count` |
 | Lieux à actualiser / à vérifier | lieux non supprimés dont `updated_at` a plus de 12 mois / 18 mois (mois = 30,44 jours) |
@@ -111,8 +111,8 @@ réinterpréter. Les formules les plus demandées :
   lieu d'inclusion, `m` membre, `p` personne).
 - Désigne une personne par son `id`, son rôle et son territoire ; n'invente jamais une
   identité et ne cherche pas à en reconstituer une.
-- `llm.activites_coop` fait plusieurs millions de lignes : agrège ou filtre par
-  période, jamais de `SELECT *`.
+- `llm.coop_activites` et `llm.coop_accompagnements` font plusieurs millions de
+  lignes : agrège ou filtre par période, jamais de `SELECT *`.
 
 ## Où chercher quoi
 

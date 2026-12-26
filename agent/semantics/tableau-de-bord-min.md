@@ -864,6 +864,6 @@ Périmètre `nao_ro` constaté (base locale, cohérent avec `nao_config.yaml`) :
 Notes pour la reconstruction côté Nao :
 
 1. Remplacer systématiquement `coop.<table>` par `llm.coop_<table>`, `main.adresse → llm.adresse`, `main.structure_administrative → llm.structure_administrative`, `main.lieu_inclusion → llm.lieu_inclusion`, `min.membre → llm.membre`, `min.gouvernance → llm.gouvernance`, `min.personne_enrichie → llm.personne_enrichie`. Les enums Coop deviennent `text` / `text[]`.
-2. `llm.activites_coop` (sur `main.activites_coop`, V144) est un **autre** jeu de données (activités rapprochées de l'entrepôt, `beneficiaires` en jsonb, colonne `thematiques_demarche_administrative` séparée) : il ne reproduit pas la page MIN, qui lit `coop.activites` directement. Utiliser `llm.coop_activites` pour être iso-MIN.
+2. Activités : la page MIN lit `coop.activites` directement ; utiliser `llm.coop_activites` (avec `suppression IS NULL`) pour être iso-MIN.
 3. Les blocs E/I et la liste `/gouvernances/list` ne partagent pas la même définition de « membre » (`statut <> 'supprime'` / tous / `= 'confirme'`) : préciser la règle attendue dans le prompt de Nao.
 4. Les constantes à reporter : 105 gouvernances (I1), `DATE_DEBUT_DISPOSITIF = '2020-11-17'`, mois = 30,44 jours (A), seuils 12/18 mois, tranches de durée `[0,30,60,120]`, arrondi des proportions à 3 décimales.
