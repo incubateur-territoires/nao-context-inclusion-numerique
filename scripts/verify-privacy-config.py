@@ -42,7 +42,7 @@ INTERDITES = {
 # `nao sync` : retirées de la documentation, tolérées par les contrôles en attendant.
 # Vider l'entrée une fois le sync commité.
 RETIREES = {
-    "llm.activites_coop",  # V208 dataspace (#2015)
+    "llm.activites_coop",  # V209 dataspace (#2015)
 }
 
 SCHEMAS_INTERDITS = {"source", "staging", "audit", "coop", "import", "api", "dataviz", "auth"}
