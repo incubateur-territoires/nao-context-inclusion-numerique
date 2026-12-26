@@ -15,7 +15,7 @@ Adresses normalisees (BAN) partagees par les structures administratives et les l
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 44,402 |
+| **Row Count** | 46,877 |
 
 ## Columns (13)
 

@@ -1,107 +1,54 @@
 # Coop — Vue métier
 
-> Version non-technique de [`coop.md`](coop.md). Pour les détails d'implémentation (requêtes SQL, structures de tables, fonctions Python), voir la documentation technique.
+> Version non-technique de [`coop.md`](coop.md). Pour les détails d'implémentation, voir la documentation technique.
 
 ## En quelques mots
 
-Coop (CoopNumérique) est une plateforme regroupant les données des médiateurs numériques et de leurs lieux d'activité. Le dataspace en récupère quotidiennement trois familles d'informations : les **structures** (lieux d'activité, points de service), les **personnes** (médiateurs et coordinateurs), et les **activités** (événements de médiation enregistrés). Ces données sont enrichies avec la base SIRENE (données administratives des entreprises) et avec la géolocalisation, puis fusionnées avec les données d'autres sources (Conseillers Numériques, Aidants Connect, Cartographie nationale) pour offrir une vision complète et consolidée du secteur.
+La Coop de la médiation numérique est l'outil de travail quotidien des médiateurs : ils y décrivent leurs lieux d'activité et leur profil, et y enregistrent leurs accompagnements.
 
-## Quelles données ramenées ?
+**Depuis le 15 octobre 2026, l'entrepôt n'importe plus rien de la Coop.** Il n'y a plus de chargement quotidien ni d'appel à l'API de la Coop. Les deux outils partagent la même base de données : la Coop écrit elle-même ses lieux et ses médiateurs dans l'entrepôt, et l'entrepôt lit directement les données propres à la Coop. Une modification faite dans la Coop est donc visible immédiatement dans l'entrepôt, sans attendre la nuit.
 
-### Structures (lieux d'activité)
+## Quelles données, et comment arrivent-elles ?
 
-Chaque structure est un lieu où se déploient des actions de médiation : mairie, association, bibliothèque, etc. Pour chaque structure, on récupère :
-- Identité de base : nom, SIRET, numéro RNA
-- Localisation : adresse complète (géocodée automatiquement)
-- Profil : typologies, services offerts, publics visés, frais, formations dispensées
-- Moyens : nombre de médiateurs en activité, postes d'emploi déclarés
-- Contact et accès : horaires, modalités de prise de rendez-vous, présentation
-
-### Personnes (médiateurs et coordinateurs)
-
-Chaque personne est soit un médiateur (exerce l'activité de médiation), soit un coordinateur (anime une équipe), ou les deux. Pour chaque personne, on enregistre :
-- Identité de base : nom, prénom
-- Rôles : médiateur et/ou coordinateur
-- Visibilité : peut-elle être affichée publiquement (par exemple sur une carte), ou souhaite-t-elle rester cachée
-- Affectations : lieux où elle exerce, structures qui l'emploient
-- Contact : numéro, email, autres coordonnées
-
-### Activités
-
-Les activités représentent les événements ou accompagnements enregistrés par les médiateurs. Elles sont en import incrémental : seules les mises à jour depuis la dernière exécution sont rapatriées.
-
-### Coexistence avec d'autres sources
-
-Les mêmes structures et personnes peuvent venir de plusieurs sources (Coop, Conseillers Numériques officiels, Aidants Connect, Cartographie nationale). Le dataspace ne crée pas de doublons : il reconnaît les mêmes entités selon leur SIRET (pour les structures), ou des identifiants partagés (pour les personnes), et les unifie en une seule ligne avec leurs données complétées des différentes sources.
-
-## D'où viennent les données ?
-
-L'API REST de Coop expose sept endpoints publics. Le dataspace en importe régulièrement trois :
-
-| Donnée | Endpoint | Fréquence | Notes |
-|---|---|---|---|
-| Structures | `/structures` | Quotidien, 8h | Aucune pagination ; paginé en interne (500 par page) |
-| Personnes | `/utilisateurs` | Quotidien, 8h | Inclut leurs lieux d'activité en ligne |
-| Activités | `/activites` | Quotidien, 8h | Incrémental via horodatage ; rafraîchi par batch de 500K |
-
-Deux autres endpoints (`/archives-v1/cras` et `/statistiques`) ne sont pas importés aujourd'hui (à valider avec l'équipe métier si c'est intentionnel — voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) Q2).
-
-Cet import fonctionne selon une chaîne de validation quotidienne automatisée : sauvegarde d'une copie de test → exécution → vérification automatique → déploiement en production si validé. Pas de planification spécifique côté import Coop — c'est cette chaîne de validation qui déclenche l'exécution.
+| Donnée | Comment l'entrepôt l'obtient |
+|---|---|
+| **Lieux** | La Coop inscrit chaque modification dans le registre des lieux de l'entrepôt, en même temps que dans ses propres données. |
+| **Personnes et emplois** | La Coop crée la fiche de la personne dans l'entrepôt quand elle en a besoin, et tient à jour ses emplois. Si la personne est déjà connue d'une autre source, elle est retrouvée par son email. |
+| **Présence des médiateurs dans les lieux** | Lue directement dans la Coop. |
+| **Coordonnées et visibilité des médiateurs** | Lues directement dans la Coop pour la carte. |
+| **Activités (accompagnements)** | Lues directement dans la Coop. |
+| **Nombre de médiateurs d'un lieu** | Calculé à la consultation, donc toujours à jour. |
 
 ## Règles métier importantes
 
-### Coordinateurs sont médiateurs
+### Le registre des lieux fait foi
 
-Un coordinateur (personne animant une équipe) est traité comme exerçant aussi l'activité de médiation. C'est une règle appliquée à l'import : si l'API renvoie quelqu'un comme "coordinateur" mais pas "médiateur", on le redéfinit en médiateur pour qu'il soit comptabilisé dans les indicateurs de couverture territoriale. (Raison métier à clarifier : règle voulue ou palliatif technique — voir Q1 en questions-métier.)
+La fiche de lieu de l'entrepôt est la référence : la Coop la lit, et plus aucun traitement ne la réaligne automatiquement sur les données de la Coop. Une correction faite dans MIN sur un lieu de la Coop est donc conservée ; le médiateur est prévenu de l'écart à sa prochaine ouverture du lieu.
 
 ### Confidentialité des médiateurs
 
-Si un médiateur a explicitement désactivé sa visibilité sur Coop, ce drapeau est respecté : il n'apparaîtra pas sur la carte publique ni dans l'API publique. Historiquement, ce drapeau était ignoré : 24 835 médiateurs qui demandaient à être cachés restaient affichés. C'est corrigé depuis avril 2026.
+Le choix de visibilité d'un médiateur est lu directement dans la Coop : s'il a choisi d'être masqué, il n'apparaît pas sur la carte. Les conditions complètes d'affichage d'un lieu ou d'une personne sont dans le [guide support](../regles/cycle-de-vie-lieux-personnes-support.md).
 
-### Unification avec les Conseillers Numériques officiels
+### Une seule fiche par personne
 
-Beaucoup de structures et de personnes existent dans deux sources : Coop et le registre officiel des Conseillers Numériques. Le dataspace détecte cette coexistence (via un identifiant partagé entre les deux registres pour les personnes — l'identifiant officiel CoNum ; rapprochement par SIRET pour les structures) et les unifie au lieu de créer des doublons. Cela évite les contradictions, permet d'enrichir les données d'une source avec l'autre, et facilite le suivi parcours d'une personne.
+Une personne peut être connue à la fois de la Coop, du dispositif Conseiller numérique et d'Aidants Connect. L'entrepôt n'en garde qu'une fiche, qui porte l'identifiant de chaque système. En cas de doute, il ne fusionne pas.
 
-### Articulation avec Aidants Connect
+### Les rôles et coordonnées recopiés peuvent être périmés
 
-Mécanisme similaire : une personne peut être à la fois médiateur Coop et aidant de la plateforme Aidants Connect. Elle n'apparaît qu'une fois en base de données, mais est enrichie des deux contextes.
+Depuis août 2026, les informations de la Coop recopiées sur la fiche personne (rôle de médiateur ou de coordinateur, coordonnées, visibilité) ne sont plus tenues à jour. La carte n'est pas concernée, car elle lit la Coop en direct. En revanche, MIN et les statistiques lisent encore ces copies pour certains affichages, et peuvent montrer une information dépassée.
 
-### Comptage des affectations
+## Contrôle quotidien
 
-Une personne peut avoir plusieurs affectations (lieux où elle exerce, structures qui l'emploient). Ces affectations sont consolidées de toutes les sources, avec la source documentée pour chaque (qui l'a rapporté). Une même personne / structure peut avoir jusqu'à **quatre** affectations distinctes :
-- en tant que lieu d'activité Coop,
-- en tant qu'emploi via Coop (si la personne n'est pas pleinement identifiée dans le registre Conseillers Numériques),
-- en tant qu'emploi via Conseillers Numériques,
-- en tant qu'emploi via Aidants Connect.
+Chaque matin à 8 h, une vérification en lecture seule s'assure que les lieux de la Coop et le registre concordent. Elle recherche trois situations qui ne devraient jamais arriver :
 
-La règle d'unicité combine quatre critères — la structure, la personne, le type d'affectation, et la source qui l'a remontée — pour éviter les doublons entre sources sur le même type, tout en autorisant plusieurs lignes côte à côte (par exemple une affectation Coop et une affectation Aidants Connect pour la même personne dans la même structure). On obtient ainsi une vue riche du parcours d'une personne à travers les dispositifs.
+1. un lieu actif de la Coop absent du registre ;
+2. une fiche du registre qui renvoie à un lieu disparu de la Coop ;
+3. une fiche supprimée du registre alors que le lieu reste actif dans la Coop, sans qu'aucune décision de MIN l'explique.
 
-## Évolutions récentes (avril 2026)
-
-### Problèmes corrigés
-
-- **24 835 médiateurs visibilité ignorée** — Le drapeau "visible/masqué" demandé côté Coop était lu au mauvais endroit, ce qui faisait que tous les médiateurs ayant demandé à être cachés restaient affichés en public. Corrigé.
-
-- **Communes employeuses de médiateurs non-CN perdues** — Le système supposait à tort que les structures employeuses (communes, EPCI) étaient déjà importées par le module Conseillers Numériques. Or ce module n'importe que les structures employant des CN. Résultat : communes-mères des médiateurs non-CN étaient silencieusement perdues, ainsi que leurs affectations. Corrigé. Le dédoublonnage des structures est maintenant insensible à la casse.
-
-- **Typologies de structures corrompues** — Un défaut du traitement des listes (typologies, services, etc.) créait un doublement de mise en forme qui corrompait les données enregistrées. Lors d'une fusion de doublons structure, les typologies corrompues d'une source contaminaient l'autre. Corrigé.
-
-- **Mises à jour sautées entre sources** — L'import Conseillers Numériques bumpe le horodatage de toutes les personnes (même sans modification métier). Coop comparait contre cet horodatage global et pensait à tort que ses données étaient déjà reflétées, sautant les véritables modifications (changement de numéro, etc.). Désormais chaque source compare contre son propre horodatage source.
-
-## Questions ouvertes côté métier
-
-Voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) pour le détail des questions Q1–Q5 spécifiques à Coop :
-
-- **Q1** : Forcer les coordinateurs en médiateurs est-ce une règle métier voulue, ou un bug côté API à corriger ?
-- **Q2** : Les données d'archives et statistiques Coop doivent-elles être importées ?
-- **Q3** : Le comptage de médiateurs en activité par structure doit-il être mis à jour à chaque rafraîchissement ou immuable ?
-- **Q4** : Quand une structure Coop se reconnaît avec une structure déjà importée par Conseillers Numériques, faut-il les unifier ?
-- **Q5** : Y a-t-il des champs critiques manquants (formations, frais, accompagnements) à souligner pour la doc ?
-- **Q20** : Plusieurs catégories de structures (frais à charge, formations, itinérance, modalités d'accès) sont enregistrées à la première remontée mais jamais rafraîchies ensuite. Voulu ou oubli ?
-- **Q21** : Les horaires et modalités de prise de rendez-vous sont enregistrés à la première remontée mais jamais mis à jour ensuite. C'est exactement le type de donnée qui change — voulu ou oubli ?
+Elle ne corrige rien : elle publie son verdict sur le canal de l'équipe data, qui instruit les écarts avec l'équipe Coop. Une suppression ou une correction décidée dans MIN n'est pas signalée. Les trois compteurs étaient à zéro le 27 octobre 2026, sur 12 850 lieux actifs de la Coop.
 
 ## Pour aller plus loin
 
-- **Documentation technique** : [`coop.md`](coop.md) — détails SQL, mappages, stratégies de fusion.
-- **Questions en cours** : [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) — débats ouvert avec l'équipe métier.
-- **Historique fonctionnel** : [`../CHANGELOG-metier.md`](../../../CHANGELOG-metier.md) — changements sur l'ensemble du dataspace.
+- **Règles détaillées** : [guide support](../regles/cycle-de-vie-lieux-personnes-support.md) (sans jargon) et [`cycle-de-vie-lieux-personnes.md`](../regles/cycle-de-vie-lieux-personnes.md) (technique).
+- **Documentation technique** : [`coop.md`](coop.md), qui conserve la mémoire de l'ancien import.
+- **Historique fonctionnel** : [`CHANGELOG-metier.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/CHANGELOG-metier.md).

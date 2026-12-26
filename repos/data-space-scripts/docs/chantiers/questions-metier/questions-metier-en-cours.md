@@ -103,24 +103,6 @@ que vous voulez exposer côté dataspace ? Y a-t-il des champs critiques
 
 ---
 
-## Conseillers Numériques (`schema-idPoste`)
-
-### Q6 — Pourquoi `reset_dag_run=True` sur les triggers de réconciliation ?
-
-Les triggers vers `structures-similarities-merge` et `personne-similarities-merge`
-passent `reset_dag_run=True` (`schema-idPoste.py:1185, 1190` ; wiring lignes
-1216-1217). Comportement : si une exécution avec la même `logical_date` existe
-déjà pour le DAG cible, elle est supprimée et rejouée. Effet : perte de
-l'historique du run précédent si on rejoue par erreur.
-
-**Question** : voulu (rejouer proprement à chaque schema-idPoste, qui ne
-tourne que toutes les 2 semaines) ou copié-collé d'un autre DAG sans
-intention claire ?
-
-Concerne aussi `carto-dag-import` qui utilise le même flag.
-
----
-
 ## Cartographie nationale (`carto-dag-import`)
 
 ### Q7 — Orphelinage temporaire `import.carto.structure_id`
@@ -184,21 +166,14 @@ par le fallback SQL `_match` (la lookup `repetition` côté `main.adresse`
 Aidants Connect (labellisées + en cours + désactivées) ou uniquement les habilitées
 actives ? Faut-il un filtre côté ETL ?
 
-### Q11 — Cohérence `updated_at__gte` sur `/fne_aidants/`
+### Q12 — Champ `city_insee_code` peu fiable
 
-Le filtre incrémental `?updated_at__gte=<ISO8601>` sur `/fne_aidants/` remonte-t-il
-les aidants modifiés ET les structures liées modifiées dans la même fenêtre, ou
-faut-il deux fetchs distincts pour garantir la cohérence ?
+`city_insee_code` est parfois absent ou pollué (valeur par défaut `57490`,
+désynchronisation avec la ville et le code postal). Le DAG ne s'en sert plus pour
+le géocodage : le filtre BAN passe par le code postal normalisé
+(`aidants-connect-dag.py`, `_enrich_chunk_sirene_ban`).
 
-### Q12 — Champs `city_insee_code` parfois absent ?
-
-Le DAG dérive `code_insee` depuis (`code_postal`, `nom_commune`) via
-`admin.insee_cp × admin.commune` quand l'API n'a pas fourni `city_insee_code`
-(`aidants-connect-dag.py:74-129`, fix `2474f9c`).
-
-**Question** : `city_insee_code` est-il systématiquement absent dans certains cas
-(lacune côté Aidants Connect à corriger), ou cas métier légitime (structures sans
-adresse stable) ?
+**Question** : est-ce à corriger côté Aidants Connect ?
 
 ### Q13 — `deleted_at` côté DB
 

@@ -15,7 +15,7 @@ _No description available._
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 20 |
+| **Row Count** | 19 |
 
 ## Columns (2)
 

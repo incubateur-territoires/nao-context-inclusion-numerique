@@ -30,7 +30,7 @@ La brique répétée pour chaque flux. **4 MRs indépendantes, chacune sans risq
 | # | MR | Contenu | Preuve |
 |---|----|---------|-------|
 | 1 | **Capture** | Brancher la capture brute `source.*` dans le shell existant. Zéro changement du comportement aval. | Test : le sink reçoit le payload intact ; prod : `source.{flux}__*` se remplit, `main` inchangé. |
-| 2 | **Core (TDD)** | Tests de la transformation cible d'abord (`tests-unitaires/{flux}/`, payloads conformes au [contrat](../../contracts/README.md)), puis la fonction pure `etl/core/{flux}.py` qui les fait passer. Code mort à ce stade — rien de branché. | Tests verts ; comparaison hors-ligne core vs legacy sur données réelles de `source.*`. |
+| 2 | **Core (TDD)** | Tests de la transformation cible d'abord (`tests-unitaires/{flux}/`, payloads conformes au [contrat](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/contracts/README.md)), puis la fonction pure `etl/core/{flux}.py` qui les fait passer. Code mort à ce stade — rien de branché. | Tests verts ; comparaison hors-ligne core vs legacy sur données réelles de `source.*`. |
 | 3 | **Bascule** | Le DAG appelle le core au lieu de la logique enfouie ; le load lit `source.*`. | Rapport avant/après (`rapport_comptage.py`) identique, ou écarts expliqués (= bugs legacy corrigés, documentés au changelog). |
 | 4 | **Nettoyage** | Suppression du code legacy du flux dans l'opérateur. | CI verte, une seule vérité. |
 

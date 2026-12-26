@@ -15,7 +15,7 @@ Table des subventions par poste. Une ligne par poste avec colonnes spécifiques 
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 5,142 |
+| **Row Count** | 5,145 |
 
 ## Columns (31)
 

@@ -15,7 +15,7 @@ Structures administratives (personnes morales identifiees par SIRET). Un meme SI
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 11,717 |
+| **Row Count** | 12,076 |
 
 ## Columns (25)
 

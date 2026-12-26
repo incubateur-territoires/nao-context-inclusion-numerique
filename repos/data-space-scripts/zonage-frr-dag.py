@@ -277,7 +277,10 @@ with DAG(
                     (run_id,),
                 )
                 records = [
-                    {c: (v if v is not None else "") for c, v in zip(FRR_ZONAGE_COLS, row)}
+                    {
+                        c: (v if v is not None else "")
+                        for c, v in zip(FRR_ZONAGE_COLS, row)
+                    }
                     for row in cursor.fetchall()
                 ]
         finally:

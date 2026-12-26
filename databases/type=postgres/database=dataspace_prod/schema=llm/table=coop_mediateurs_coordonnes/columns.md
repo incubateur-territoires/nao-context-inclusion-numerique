@@ -15,7 +15,7 @@ Equipes : quel coordinateur (-> llm.coop_coordinateurs) suit quel mediateur (-> 
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 3,784 |
+| **Row Count** | 3,890 |
 
 ## Columns (6)
 

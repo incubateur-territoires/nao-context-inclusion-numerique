@@ -33,15 +33,11 @@ Une affectation (lien conseiller ↔ structure) est **active** s'il existe au mo
 
 ### Unification cross-source des structures
 
-Une même structure peut être remontée par plusieurs sources : registre CoNum, Coop, Aidants Connect, ou Cartographie. Le dataspace détecte ces doublons (rapprochement par SIRET + nom + adresse) et les unifie dans une seule ligne, enrichie par chaque source.
+Une même structure employeuse peut être remontée par plusieurs sources : registre CoNum, Coop ou Aidants Connect. La cartographie n'intervient pas ici, car elle n'alimente que des lieux. Le dataspace rattache la structure du fichier à celle qui porte le même SIRET et la même adresse ; si plusieurs conviennent, il retient celle dont le nom ressemble le plus. Il évite ainsi de créer un doublon.
 
 ### Agrégation des subventions par poste
 
 Les subventions sont agrégées par poste, pas par conseiller. Un poste avec plusieurs conseillers cumule les montants. Pour les bonifications (territoires prioritaires), on prend la valeur maximale (tous les conseillers d'un même poste ont droit à la même bonification — il ne faut pas les cumuler).
-
-## Évolutions récentes (avril 2026)
-
-Pas de fix isolé spécifique au module Conseillers Numériques en avril 2026. Les évolutions du sous-système subventions sont documentées à part dans [`subventions-conseiller-numerique.md`](../regles/subventions-conseiller-numerique.md).
 
 ## Sous-système subventions — Financement de l'État
 
@@ -52,15 +48,8 @@ Le dispositif bénéficie de deux enveloppes distinctes :
 
 Les détails (calculs, cas limites, historique des corrections) sont dans [`subventions-conseiller-numerique.md`](../regles/subventions-conseiller-numerique.md).
 
-## Questions ouvertes côté métier
-
-- **Q6** — Comportement de réinitialisation des historiques côté DAGs de réconciliation (qui nettoient les doublons entre structures et personnes) à chaque cycle. Voulu, ou copié d'un autre DAG sans intention claire ?
-
-Voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) pour le contexte complet.
-
 ## Pour aller plus loin
 
 - Documentation technique : [`conseillers-numeriques.md`](conseillers-numeriques.md)
 - Sous-système subventions : [`subventions-conseiller-numerique.md`](../regles/subventions-conseiller-numerique.md)
-- Questions métier en cours : [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md)
-- Historique global : [`../CHANGELOG-metier.md`](../../../CHANGELOG-metier.md)
+- Historique global : [`../CHANGELOG-metier.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/CHANGELOG-metier.md)

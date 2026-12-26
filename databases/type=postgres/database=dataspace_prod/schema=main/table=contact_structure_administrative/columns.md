@@ -15,7 +15,7 @@ Liaison N:N entre une structure administrative et ses contacts (contact_id -> ll
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 5,872 |
+| **Row Count** | 6,201 |
 
 ## Columns (4)
 

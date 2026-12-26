@@ -11,15 +11,66 @@ generator json {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["admin", "main", "min", "reference"]
+  schemas  = ["admin", "main", "mesure_impact", "min", "reference"]
 }
 
+// Hubs et grands réseaux, tenus par l'entrepôt (dataspace V202, DS-ADR-005). Le périmètre se lit
+// dans les vues main.groupement_departement et main.groupement_perimetre_structure.
 model GroupementRecord {
-  id Int @id @default(autoincrement())
+  id                  Int       @id @default(autoincrement())
+  nom                 String    @unique(map: "groupement_nom_ukey")
+  structurePorteuseId Int?      @map("structure_porteuse_id")
+  type                String
+  createdAt           DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt           DateTime? @map("updated_at") @db.Timestamp(6)
 
-  nom String
+  relationStructurePorteuse main_structure_administrative? @relation(fields: [structurePorteuseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  structures   GroupementStructureRecord[]
+  territoires  GroupementTerritoireRecord[]
   utilisateurs UtilisateurRecord[]
+
+  @@map("groupement")
+  @@schema("main")
+}
+
+model GroupementTerritoireRecord {
+  id              Int       @id @default(autoincrement())
+  groupementId    Int       @map("groupement_id")
+  regionCode      String?   @map("region_code") @db.VarChar(2)
+  departementCode String?   @map("departement_code") @db.VarChar(3)
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  relationGroupement  GroupementRecord   @relation(fields: [groupementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  relationRegion      admin_region?      @relation(fields: [regionCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  relationDepartement admin_departement? @relation(fields: [departementCode], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([groupementId, regionCode, departementCode], map: "groupement_territoire_ukey")
+  @@map("groupement_territoire")
+  @@schema("main")
+}
+
+model GroupementStructureRecord {
+  structureAdministrativeId Int       @id @map("structure_administrative_id")
+  groupementId              Int       @map("groupement_id")
+  origine                   String
+  detacheLe                 DateTime? @map("detache_le") @db.Timestamp(6)
+  createdAt                 DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt                 DateTime? @map("updated_at") @db.Timestamp(6)
+
+  relationGroupement GroupementRecord              @relation(fields: [groupementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  relationStructure  main_structure_administrative @relation(fields: [structureAdministrativeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([groupementId])
+  @@map("groupement_structure")
+  @@schema("main")
+}
+
+// Ancienne table des groupements, lue par Nao seulement. Conservée dans le schéma pour que Prisma
+// ne génère pas sa suppression ; elle sera supprimée par le dataspace.
+model AncienGroupementRecord {
+  id  Int    @id @default(autoincrement())
+  nom String
 
   @@map("groupement")
   @@schema("min")
@@ -186,7 +237,6 @@ model MembreRecord {
   id String @id
 
   gouvernanceDepartementCode String    @map("gouvernance_departement_code")
-  type                       String?
   statut                     String
   isCoporteur                Boolean   @default(false) @map("is_coporteur")
   categorieMembre            String?   @map("categorie_membre")
@@ -415,16 +465,17 @@ model commune_epci {
 }
 
 model admin_departement {
-  id         Int                     @id @default(autoincrement())
-  geom       Unsupported("geometry")
-  region_id  Int
-  code       String                  @unique(map: "departement_ukey") @db.VarChar(3)
-  nom        String                  @db.VarChar(30)
-  created_at DateTime?               @default(now()) @db.Timestamp(6)
-  updated_at DateTime?               @db.Timestamp(6)
-  commune    commune[]
-  epci       epci[]
-  region     admin_region            @relation(fields: [region_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "departement_region_id")
+  id                   Int                          @id @default(autoincrement())
+  geom                 Unsupported("geometry")
+  region_id            Int
+  code                 String                       @unique(map: "departement_ukey") @db.VarChar(3)
+  nom                  String                       @db.VarChar(30)
+  created_at           DateTime?                    @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?                    @db.Timestamp(6)
+  commune              commune[]
+  epci                 epci[]
+  groupementTerritoire GroupementTerritoireRecord[]
+  region               admin_region                 @relation(fields: [region_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "departement_region_id")
 
   @@unique([code], map: "departement_code_idx")
   @@index([nom], map: "departement_nom_idx")
@@ -488,13 +539,14 @@ model insee_historique {
 }
 
 model admin_region {
-  id          Int                     @id @default(autoincrement())
-  geom        Unsupported("geometry")
-  code        String                  @unique(map: "region_ukey") @db.VarChar(2)
-  nom         String                  @db.VarChar(35)
-  created_at  DateTime?               @default(now()) @db.Timestamp(6)
-  updated_at  DateTime?               @db.Timestamp(6)
-  departement admin_departement[]
+  id                   Int                          @id @default(autoincrement())
+  geom                 Unsupported("geometry")
+  code                 String                       @unique(map: "region_ukey") @db.VarChar(2)
+  nom                  String                       @db.VarChar(35)
+  created_at           DateTime?                    @default(now()) @db.Timestamp(6)
+  updated_at           DateTime?                    @db.Timestamp(6)
+  groupementTerritoire GroupementTerritoireRecord[]
+  departement          admin_departement[]
 
   @@unique([code], map: "region_code_idx")
   @@index([nom], map: "region_nom_idx")
@@ -519,42 +571,6 @@ model zonage {
   @@index([code_insee])
   @@index([geom], type: Gist)
   @@schema("admin")
-}
-
-// #1805 (Flyway V144 dataspace) : plus une table repliquee par l'ETL mais une
-// VUE sur coop.activites (temps reel, suppressions exclues). La colonne
-// technique id, les FK, index et defaults ont disparu avec la table ;
-// lieu_id / personne_id restent resolus par la vue (lieu_inclusion.
-// structure_coop_id, coop.mediateurs.user_id -> personne.coop_id — NULL si
-// mediateur sans echo entrepot). Lue uniquement en $queryRaw cote MIN.
-view activites_coop {
-  coop_id                             String    @unique @db.Uuid
-  lieu_id                             Int?
-  personne_id                         Int?
-  type                                String
-  date                                DateTime  @db.Date
-  duree                               Int
-  lieu_code_insee                     String?
-  type_lieu                           String
-  autonomie                           String?
-  structure_de_redirection            String?
-  oriente_vers_structure              Boolean?
-  precisions_demarche                 String?
-  degre_de_finalisation_demarche      String?   @db.VarChar(50)
-  titre_atelier                       String?
-  niveau_atelier                      String?
-  accompagnements                     Int
-  thematiques                         String[]
-  materiels                           String[]
-  thematiques_demarche_administrative String[]
-  created_at                          DateTime? @db.Timestamp(6)
-  updated_at                          DateTime? @db.Timestamp(6)
-  periode                             DateTime? @db.Date
-  created_at_coop                     DateTime? @db.Timestamp(6)
-  updated_at_coop                     DateTime? @db.Timestamp(6)
-  beneficiaires                       Json?
-
-  @@schema("main")
 }
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -686,8 +702,11 @@ model main_structure_administrative {
   adresse                      adresse?                            @relation(fields: [adresse_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "structure_administrative_adresse_fkey")
   categories_juridiques        categories_juridiques?              @relation(fields: [categorie_juridique], references: [code], onDelete: NoAction, onUpdate: NoAction, map: "structure_administrative_categorie_juridique_fkey")
   membres                      MembreRecord[]
+  groupementPorte              GroupementRecord[]
+  groupementStructure          GroupementStructureRecord?
   utilisateurs                 UtilisateurRecord[]
   labellisations               main_conum_labellisation[]
+  campagnesMesureImpact        MesureImpactCampagneRecord[]
 
   /// Refonte 2026 : remplace l'ancienne UNIQUE (siret) seule. Contrainte
   /// reelle en base : UNIQUE NULLS NOT DISTINCT (pgsql 15+) — non
@@ -1014,7 +1033,7 @@ model main_lieu_inclusion {
   updated_at_coop                     DateTime?                            @db.Timestamp(6)
   updated_at_min                      DateTime?                            @db.Timestamp(6)
   // Colonne GENERATED ALWAYS AS ... STORED en base ; dbgenerated est la seule
-  // representation Prisma qui n'induit pas de faux diff (cf. activites_coop.periode)
+  // representation Prisma qui n'induit pas de faux diff
   updated_at                          DateTime?                            @default(dbgenerated("GREATEST(updated_at_carto, updated_at_coop, updated_at_min)")) @db.Timestamp(6)
   structure_coop_id                   String?                              @unique(map: "lieu_inclusion_structure_coop_id_ukey") @db.Uuid
   complement_adresse                  String?
@@ -1236,4 +1255,61 @@ model icp_departement {
   updated_at DateTime? @db.Timestamp(6)
 
   @@schema("admin")
+}
+
+/// Contexte « Mesure d'impact » (ADR-007) : schéma dédié, seul lien avec le back-office = la structure.
+model MesureImpactCampagneRecord {
+  id                   Int       @id @default(autoincrement())
+  identifiantPublic    String    @unique @map("identifiant_public")
+  nom                  String
+  /// Nom du territoire de la campagne, pour l'affichage (la dénomination SIRENE ne s'y prête pas)
+  libelleTerritoire    String    @map("libelle_territoire")
+  structureId          Int       @map("structure_id")
+  questionnaireVersion String    @map("questionnaire_version")
+  ouverture            DateTime  @db.Timestamptz(3)
+  fermeture            DateTime? @db.Timestamptz(3)
+  creation             DateTime  @default(now()) @db.Timestamptz(3)
+
+  relationStructure main_structure_administrative @relation(fields: [structureId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reponses          MesureImpactReponseRecord[]
+
+  @@index([structureId])
+  @@map("campagne")
+  @@schema("mesure_impact")
+}
+
+model MesureImpactReponseRecord {
+  id                   Int               @id @default(autoincrement())
+  campagneId           Int               @map("campagne_id")
+  questionnaireVersion String            @map("questionnaire_version")
+  canal                MesureImpactCanal
+  /// [ContenuReponseMesureImpact]
+  contenu              Json
+  depot                DateTime          @db.Timestamptz(3)
+
+  relationCampagne MesureImpactCampagneRecord @relation(fields: [campagneId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([campagneId, depot])
+  @@map("reponse")
+  @@schema("mesure_impact")
+}
+
+/// Défis anti-abus déjà résolus (preuve de travail du questionnaire public), gardés jusqu'à leur échéance
+/// pour qu'une preuve ne serve qu'une fois. Aucune donnée sur la personne ni adresse IP.
+model MesureImpactDefiConsommeRecord {
+  signature  String   @id
+  expiration DateTime @db.Timestamptz(3)
+
+  @@index([expiration])
+  @@map("defi_consomme")
+  @@schema("mesure_impact")
+}
+
+enum MesureImpactCanal {
+  en_ligne
+  papier
+  telephone
+
+  @@map("canal")
+  @@schema("mesure_impact")
 }

@@ -15,7 +15,7 @@ Vue d'enrichissement des personnes, identite masquee (V103) : drapeaux d'activit
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 25,686 |
+| **Row Count** | 26,647 |
 
 ## Columns (20)
 

@@ -15,7 +15,7 @@ Activites des coordinateurs (coordinateur_id -> llm.coop_coordinateurs) : animat
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 4,607 |
+| **Row Count** | 5,117 |
 
 ## Columns (26)
 

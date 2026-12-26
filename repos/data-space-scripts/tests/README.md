@@ -168,9 +168,9 @@ Cas de test basé sur des données réelles du Département de l'Allier avec 3 p
 
 | Poste | V1 attendu | V2 attendu |
 |-------|------------|------------|
-| 186 | 100 000 € | 57 500 € |
-| 187 | 0 € | 57 500 € |
-| 4496 | 50 000 € | 0 € |
+| 186 | 50 000 € | 50 000 € |
+| 187 | 50 000 € | 50 000 € |
+| 4496 | 75 000 € | 0 € |
 
 ### Statistiques globales
 
@@ -178,7 +178,8 @@ Cas de test basé sur des données réelles du Département de l'Allier avec 3 p
 |----------|---------------------|
 | Structures bénéficiaires V1/V2 | 3 623 |
 | Structures bonif 7 500 € | 2 110 |
-| Structures bonif 10 125 € | 130 |
+| Structures bonif 17 000 € | 97 |
+| Structures bonif 27 500 € | 113 |
 | V1 total convention | 220 000 000 € |
 | V1 total versé | 220 000 000 € |
 | V2 total convention | 127 000 000 € |

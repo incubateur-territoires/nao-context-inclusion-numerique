@@ -15,7 +15,7 @@ Vue de synthèse des postes Conseiller Numérique avec subventions V1/V2. Une li
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 5,142 |
+| **Row Count** | 5,145 |
 
 ## Columns (20)
 

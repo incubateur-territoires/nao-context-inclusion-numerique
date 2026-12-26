@@ -15,7 +15,7 @@ Journal des modifications faites depuis l'application MIN : repond au QUI et au 
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 1,914 |
+| **Row Count** | 7,383 |
 
 ## Columns (8)
 

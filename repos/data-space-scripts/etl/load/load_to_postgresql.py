@@ -10,6 +10,7 @@ from psycopg2.extras import execute_values
 from etl.core.carto import controler_volumetrie
 from etl.core.carto import transformer_lieux
 from etl.database_utils import DTYPE_CARTO
+from etl.load.carto_integration_lieux import SQL_NB_REFERENCE
 
 
 # Endpoint public de la cartographie nationale (fichier déjà dédupliqué par
@@ -20,7 +21,7 @@ from etl.database_utils import DTYPE_CARTO
 # CloudFront (mêmes 17 555 lieux) ; en plus, data.gouv porte structure_coop_id
 # pré-rempli (champ que le loader recalcule lui-même, cf. load_carto_national_file).
 NATIONAL_CARTO_URL = (
-    "https://www.data.gouv.fr/api/1/datasets/r/b5e5a1e1-122e-4f87-b6cf-d1ce342671be"
+    "https://www.data.gouv.fr/api/1/datasets/r/f07d10de-8ea0-4559-9ead-ef502a6e0ecd"
 )
 
 
@@ -97,10 +98,7 @@ def load_carto_national_file(
             # tronqué ferait déréférencer en masse les lieux absents par
             # integration_lieux. Le run échoue ici, le silver précédent reste
             # intact et rien n'atteint main.
-            cursor.execute(
-                "SELECT count(*) FROM main.lieu_inclusion "
-                "WHERE structure_cartographie_nationale_id IS NOT NULL"
-            )
+            cursor.execute(SQL_NB_REFERENCE)
             nb_reference = cursor.fetchone()[0]
             erreur = controler_volumetrie(len(df), nb_reference, seuil_volumetrique)
             if erreur:

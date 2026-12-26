@@ -15,7 +15,7 @@ Profil mediateur d'un compte Coop (user_id -> llm.coop_users). Compteurs d'activ
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 6,064 |
+| **Row Count** | 6,168 |
 
 ## Columns (10)
 

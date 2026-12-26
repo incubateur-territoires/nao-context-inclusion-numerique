@@ -26,8 +26,10 @@ rejetée.
 1. **Appel géocodeur** (~l.252-257) : remplacer le filtre insee par le filtre CP.
    ```python
    df_geocode = geocodeur_instance.geocoder_dataframe(
-       df_chunk, colonne_id="_row_idx", colonne_adresse="adresse_recherche",
-       colonne_code_postal="code_postal",   # au lieu de colonne_code_insee="code_insee"
+       df_chunk,
+       colonne_id="_row_idx",
+       colonne_adresse="adresse_recherche",
+       colonne_code_postal="code_postal",  # au lieu de colonne_code_insee="code_insee"
    )
    ```
 2. **Normaliser le CP à 5 chiffres** avant l'appel : l'API AC envoie le CP

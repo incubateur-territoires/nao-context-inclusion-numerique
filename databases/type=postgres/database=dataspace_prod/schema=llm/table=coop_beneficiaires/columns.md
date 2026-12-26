@@ -15,7 +15,7 @@ Beneficiaires des accompagnements, identite retiree (ni nom, ni coordonnees, ni 
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 6,822,747 |
+| **Row Count** | 7,058,948 |
 
 ## Columns (19)
 

@@ -77,7 +77,7 @@ rejouable sur n'importe quel run passé **sans re-fetcher la source**.
 
 ## État de conformité par flux (2026-07-27)
 
-Constats détaillés et datés dans les [contrats de flux](../../contracts/README.md).
+Constats détaillés et datés dans les [contrats de flux](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/contracts/README.md).
 
 | Flux | Capture brute | Pré-transform | Load depuis `source.*` | Écart principal |
 |---|---|---|---|---|
@@ -124,4 +124,4 @@ puis BAN (câblage trivial du sink existant), puis carto, puis l'alignement AC q
 
 - Maxime Beauchemin — *Functional Data Engineering* (immutabilité, rejouabilité)
 - Fiche [01](architecture-medallion.md) (couches), [06](observabilite-lineage.md)
-  (ce que le bronze rend observable), [contrats de flux](../../contracts/README.md) (état réel par flux)
+  (ce que le bronze rend observable), [contrats de flux](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/contracts/README.md) (état réel par flux)

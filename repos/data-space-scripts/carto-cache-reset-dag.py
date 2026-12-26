@@ -97,15 +97,16 @@ with DAG(
     start_date=pendulum.datetime(2026, 5, 11, tz="UTC"),
     catchup=False,
     schedule=None,
-    # Un seul reset à la fois : coop-dag, carto-dag-import, aidants-connect-dag
-    # et carto-cache-reset-lieux-modifies peuvent déclencher en même temps.
+    # Un seul reset à la fois : carto-dag-import, aidants-connect-dag et
+    # carto-cache-reset-lieux-modifies peuvent déclencher en même temps (le DAG
+    # coop ne déclenche plus de reset depuis #2102).
     max_active_runs=1,
     on_failure_callback=dag_failure_callback,
     on_success_callback=dag_success_callback,
     description=(
         "Invalide le cache de la cartographie nationale "
         "(https://cartographie.societenumerique.gouv.fr) en appelant "
-        "POST /api/cache/reset. Déclenché par coop-dag, carto-dag-import, "
+        "POST /api/cache/reset. Déclenché par carto-dag-import, "
         "aidants-connect-dag et carto-cache-reset-lieux-modifies (éditions "
         "MIN/coop des lieux)."
     ),

@@ -69,7 +69,7 @@ Airflow DAG
     └── tests      : schema.yml (unique, not_null, relationships, custom)
 ```
 
-Coexistence avec l'existant : Flyway garde les schémas, contraintes, vues `api`/`dataviz`
+Coexistence avec l'existant : Flyway garde les schémas, contraintes, vues `api`/`opendata`/`llm`
 et tout le DDL "plateforme" ; dbt gère le *contenu* de `staging` et `main`. Frontière à
 documenter clairement pour éviter les conflits (dbt ne doit pas toucher aux tables sous
 contrainte Flyway sans convention — typiquement dbt écrit des tables `staging` et alimente

@@ -115,9 +115,7 @@ def _upsert(conn, table, colonnes_cle, colonnes_valeurs, rows, run_id):
         conn.commit()
         logger.info("[cache] %d entrées upsertées dans %s", len(rows), table)
     except Exception:
-        logger.error(
-            "[cache] échec écriture %s — cache ignoré", table, exc_info=True
-        )
+        logger.error("[cache] échec écriture %s — cache ignoré", table, exc_info=True)
         conn.rollback()
 
 
@@ -166,9 +164,7 @@ class SireneAvecCache:
         valides = (sirets.str.len() == 14) & (sirets != "00000000000000")
 
         cles = [(s,) for s in dict.fromkeys(sirets[valides])]
-        hits = _lookup(
-            self._conn, SIRENE_CACHE_TABLE, ["siret"], cles, _VALEURS_SIRENE
-        )
+        hits = _lookup(self._conn, SIRENE_CACHE_TABLE, ["siret"], cles, _VALEURS_SIRENE)
 
         en_cache = valides & sirets.isin({c[0] for c in hits})
         lignes_cache = [
@@ -206,9 +202,9 @@ class SireneAvecCache:
                 _VALEURS_SIRENE,
                 [
                     [_sans_nan(v) for v in row]
-                    for row in trouves[
-                        ["siret_sirene"] + _VALEURS_SIRENE
-                    ].itertuples(index=False, name=None)
+                    for row in trouves[["siret_sirene"] + _VALEURS_SIRENE].itertuples(
+                        index=False, name=None
+                    )
                 ],
                 self._run_id,
             )
@@ -266,9 +262,7 @@ class GeocodeurAvecCache:
         )
         valides = adresses.str.strip() != ""
 
-        cles_lignes = pd.Series(
-            list(zip(adresses, insee, postal)), index=df.index
-        )
+        cles_lignes = pd.Series(list(zip(adresses, insee, postal)), index=df.index)
         cles = list(dict.fromkeys(cles_lignes[valides]))
         hits = _lookup(
             self._conn,
@@ -307,9 +301,9 @@ class GeocodeurAvecCache:
                 cle_par_id = dict(zip(ids[manquants], cles_lignes[manquants]))
                 valides_api = df_api[df_api["geocodage_valide"]].copy()
                 valides_api["_cle"] = valides_api["id_source"].map(cle_par_id)
-                valides_api = valides_api[
-                    valides_api["_cle"].notna()
-                ].drop_duplicates(subset=["_cle"], keep="first")
+                valides_api = valides_api[valides_api["_cle"].notna()].drop_duplicates(
+                    subset=["_cle"], keep="first"
+                )
                 _upsert(
                     self._conn,
                     GEOCODAGE_CACHE_TABLE,
@@ -333,12 +327,8 @@ class GeocodeurAvecCache:
                                 "adresse": cle[0],
                                 "code_insee": cle[1],
                                 "code_postal": cle[2],
-                                "score_geocodage": _sans_nan(
-                                    row["score_geocodage"]
-                                ),
-                                "label_geocodage": _sans_nan(
-                                    row["label_geocodage"]
-                                ),
+                                "score_geocodage": _sans_nan(row["score_geocodage"]),
+                                "label_geocodage": _sans_nan(row["label_geocodage"]),
                             }
                         )
                     self._rejets_sink(rejets_geocodage(lignes_rejet))

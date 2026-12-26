@@ -36,7 +36,7 @@ Prioriser les données **exposées** (là où le coût d'un malentendu est maxim
 
 1. Les vues `api.*` (consommées par des partenaires externes) ;
 2. Les tables `main.*` (consommées par MIN) ;
-3. `dataviz` ensuite, `staging`/`source` en dernier (publics internes).
+3. `staging`/`source` en dernier (publics internes).
 
 Format : le plus simple qui sera réellement maintenu. Deux options complémentaires :
 
@@ -45,7 +45,7 @@ Format : le plus simple qui sera réellement maintenu. Deux options complémenta
   COMMENT ON COLUMN api.carto.statut IS
     'Statut d''activité de la structure. Valeurs : active | fermee | en_creation. Source : coop, sinon carto.';
   ```
-  Avantage décisif : PostgREST expose les comments dans son OpenAPI, Metabase les affiche,
+  Avantage décisif : PostgREST expose les comments dans son OpenAPI,
   `dbt docs` les reprend — **une seule saisie, visible partout**. C'est l'option recommandée.
 - Un markdown `docs/reference/dictionnaire/` seulement pour ce qui dépasse le commentaire
   (règles de calcul complexes, historique des changements de sémantique).
@@ -82,14 +82,14 @@ Doctrine simple, alignée avec l'architecture en couches (fiche 01) :
 | `source` (bronze) | Tel que reçu | Accès restreint aux rôles pipeline ; rétention définie et documentée |
 | `staging` | Nécessaire au traitement | Accès équipe data uniquement |
 | `main` | Minimisé au besoin de MIN | Base légale et finalité documentées par champ personnel |
-| `api` / `dataviz` | **Le strict minimum** | Chaque champ personnel exposé est une décision explicite ; respect systématique des choix de visibilité (l'incident `is_visible` est le contre-exemple fondateur) |
+| `api` | **Le strict minimum** | Chaque champ personnel exposé est une décision explicite ; respect systématique des choix de visibilité (l'incident `is_visible` est le contre-exemple fondateur) |
 
 Actions concrètes :
 
 - **Registre des données personnelles** : un tableau (champ, finalité, base légale, durée
   de rétention, où il est exposé) — exigé par le RGPD, et de toute façon utile.
 - **Propagation des suppressions** : si une personne disparaît d'une source ou exerce ses
-  droits, la suppression doit se propager jusqu'à `main`, `api`, `dataviz`… et poser la
+  droits, la suppression doit se propager jusqu'à `main`, `api`… et poser la
   question de la couche bronze append-only (exception documentée : purge ciblée du brut
   sur demande d'exercice de droits — l'append-only souffre les exceptions légales).
 - Les choix d'exposition (quel champ personnel dans quelle vue `api`) sont revus par le

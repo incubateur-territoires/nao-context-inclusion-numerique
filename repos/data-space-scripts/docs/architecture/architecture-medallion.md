@@ -122,7 +122,7 @@ Deux options selon le besoin :
 
 Recommandation : conserver l'approche audit_trail pour MIN, et si un besoin analytique
 temporel émerge ("évolution du nombre de structures par mois"), le servir par des
-**snapshots périodiques** en `dataviz` plutôt qu'en complexifiant `main`.
+**snapshots périodiques** dans une couche de restitution analytique plutôt qu'en complexifiant `main`.
 Analyse complète des options d'historisation (types SCD, snapshots, dbt snapshots) :
 [fiche 09](historisation-scd.md).
 
@@ -149,6 +149,11 @@ auditer l'évolution) sont alors mieux servies par la table source elle-même
 (`creation` / `modification` / `suppression`) que par une capture JSON quotidienne
 — redondante, et redondante en PII pour les utilisateurs. Décision (V144, V151,
 V159 — #1707/#1724) : **pas de couche source ni staging pour le flux coop** ; les
-vues `main.*` lisent `coop.*` en direct, et l'identité des lieux est maintenue par
-un filet SQL (`etl/load/registre_lieux_coop.py`). Le médaillon complet reste la
-règle pour toute source externe au cluster.
+vues `main.*` lisent `coop.*` en direct, et la coop écrit elle-même ses lieux dans
+le registre `main.lieu_inclusion` (double écriture), qui fait foi depuis #2102.
+Le filet SQL qui maintenait l'identité des lieux et le DAG `coop-import` sont
+supprimés (#2102) ; une vérification en lecture seule
+(`verification-coherence-lieux-coop`) signale les écarts sans rien écrire. Les
+derniers vestiges bronze/silver du flux coop (`source.coop__utilisateurs`,
+`staging.coop__utilisateurs`, plus alimentés) sont à supprimer (SEPT #2114). Le
+médaillon complet reste la règle pour toute source externe au cluster.

@@ -15,7 +15,7 @@ Relations d'emploi entre une personne et une structure_administrative (employeur
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 32,642 |
+| **Row Count** | 33,599 |
 
 ## Columns (7)
 

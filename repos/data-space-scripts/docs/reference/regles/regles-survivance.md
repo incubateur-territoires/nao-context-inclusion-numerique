@@ -8,6 +8,12 @@
 >
 > **Statut : à faire valider par le métier.** Les points marqués ⚠ sont des règles
 > probablement involontaires, découvertes par la rétro-ingénierie.
+>
+> ⚠️ **Coop (15/10/2026, #2102)** : `coop-dag.py` est supprimé — il n'écrivait déjà plus
+> les structures (V159) ni les personnes (#1707), et son filet sur les lieux est retiré.
+> Les lignes « coop » de ces tableaux et leurs pointeurs `coop-dag.py:NNN` sont
+> historiques. Règles en vigueur pour les lieux et les personnes :
+> [`cycle-de-vie-lieux-personnes.md`](cycle-de-vie-lieux-personnes.md).
 
 ## Les mécanismes de survivance en jeu
 

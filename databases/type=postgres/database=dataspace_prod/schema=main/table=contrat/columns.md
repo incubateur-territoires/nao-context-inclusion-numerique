@@ -15,7 +15,7 @@ Contrats de travail des conseillers numeriques (source idposte). Une ligne par c
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 6,142 |
+| **Row Count** | 6,140 |
 
 ## Columns (9)
 

@@ -88,7 +88,7 @@ Le document à produire (une page) et à faire valider avec l'infra :
 |--------|-------------------|----------------------|
 | `source` (bronze) | **Non** — c'est l'historique des sources ; les sources amont ne le rejoueront pas | **Maximale** — c'est LA donnée irremplaçable |
 | Décisions humaines : fusions/corrections MIN, `merge_log`, `audit_trail`, crosswalk | **Non** — travail humain accumulé | **Maximale** |
-| `staging`, `main`, `api`, `dataviz` | Oui, depuis bronze + code + décisions humaines | Modérée (la sauvegarde accélère la reprise, mais la perte n'est pas définitive) |
+| `staging`, `main`, `api` | Oui, depuis bronze + code + décisions humaines | Modérée (la sauvegarde accélère la reprise, mais la perte n'est pas définitive) |
 | Schémas/DDL | Oui — Flyway dans le repo | Aucune (le repo est la sauvegarde) |
 
   C'est l'un des bénéfices majeurs de l'architecture en couches : elle **réduit la surface

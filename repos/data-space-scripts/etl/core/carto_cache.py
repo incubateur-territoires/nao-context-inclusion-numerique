@@ -3,7 +3,8 @@ fonctions pures (fiche 16 FCIS). Le shell Airflow vit dans
 ``carto-cache-reset-lieux-modifies-dag.py`` et ``carto-cache-reset-dag.py``.
 
 Watermark = instant du dernier reset RÉUSSI, quel que soit le déclencheur
-(coop-dag, carto-dag-import, aidants-connect-dag ou le DAG planifié) : posé
+(carto-dag-import, aidants-connect-dag ou le DAG planifié ; le DAG coop n'en
+déclenche plus depuis #2102) : posé
 par la tâche ``reset_carto_cache`` dans une Variable Airflow, faute de pouvoir
 lire les DagRuns d'un autre DAG depuis une tâche en Airflow 3 (pas d'accès ORM
 au métastore, et le Task SDK n'expose pas leurs dates de fin).

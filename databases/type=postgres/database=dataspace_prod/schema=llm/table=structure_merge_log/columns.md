@@ -15,7 +15,7 @@ Journal des fusions de structures administratives. Une ligne = une fusion : lose
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 5,898 |
+| **Row Count** | 6,133 |
 
 ## Columns (17)
 

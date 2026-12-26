@@ -1,4 +1,5 @@
-# Manifeste des gardes — règles du cycle de vie des lieux et des personnes.
+# Manifeste des gardes — règles du cycle de vie des lieux, des personnes,
+# et des structures administratives / membres de gouvernance.
 #
 # Matérialise le lien code ↔ règles documentées : chaque entrée relie une
 # assertion des docs `cycle-de-vie-lieux-personnes*.md` (ids de la matrice de
@@ -22,6 +23,7 @@ documents:
   - docs/reference/regles/cycle-de-vie-lieux-personnes.md
   - docs/reference/regles/cycle-de-vie-lieux-personnes-support.md
   - docs/reference/regles/cycle-de-vie-lieux-personnes-preuves.md
+  - docs/reference/regles/cycle-de-vie-structures-membres.md
   - docs/reference/regles/cycle-de-vie.gardes.yml
 
 assertions:
@@ -31,68 +33,182 @@ assertions:
       - aidants-connect-dag.py
       - etl/load/aidants_connect.py
   T-03:
-    regle: "Une valeur bat un vide ; un NULL externe n'écrase jamais (COALESCE id-poste, contact combiné)"
+    regle: "Une valeur bat un vide ; un NULL externe n'écrase jamais (COALESCE id-poste ; contact lieu combiné par V160, plus recombiné par aucun batch depuis #2102)"
     fichiers:
       - schema-idPoste.py
-      - etl/load/registre_lieux_coop.py
   T-05:
-    regle: "Réconciliation par comparaison de valeurs, jamais par date (filet)"
+    regle: "Le registre fait foi : plus aucun traitement n'écrit le registre à la place de la coop ; la vérification quotidienne ne fait que lire (filet supprimé, SEPT #2102)"
     fichiers:
-      - etl/load/registre_lieux_coop.py
-      - tests-unitaires/coop/test_registre_lieux_coop.py
+      - verification-coherence-lieux-coop-dag.py
+      - etl/coherence_lieux_coop.py
+      - tests-unitaires/coop/test_coherence_lieux_coop.py
+      - tests/coop/test_coherence_lieux_coop.py
   T-08:
-    regle: "Fusion de personnes : seules exceptions au « rien n'est supprimé », journalisées ; orphelins de suppression coop retirés par le filet (SEPT #1950)"
+    regle: "Fusion de personnes : seules exceptions au « rien n'est supprimé », journalisées ; orphelins de suppression coop signalés, jamais retirés (SEPT #1950, #2102)"
     fichiers:
       - personne-reconciliation-dag.py
-      - etl/load/registre_lieux_coop.py
-      - tests/coop/test_filet_registre_lieux.py
+      - etl/coherence_lieux_coop.py
+      - tests/coop/test_coherence_lieux_coop.py
     objets:
       - audit.personne_merge_log
-  L-01:
-    regle: "Double écriture coop = chemin nominal ; le filet n'insère que les manquants"
+  S-01:
+    regle: "Fusion de structures administratives : soft delete de la perdante (deleted_at) + transfert des identifiants ; seule trace du lien dans le journal d'audit (reference/regles/cycle-de-vie-structures-membres.md § 1.1)"
+    objets:
+      - audit.structure_merge_log
+  T-09:
+    regle: "Exposition LLM sans PII : vues curées du schéma llm, purge par liste noire, aucun accès direct à audit ni source ; requêtes bornées (SEPT #1591, #1973)"
     fichiers:
-      - etl/load/registre_lieux_coop.py
+      - tests/test_llm_sans_pii.py
+    objets:
+      - llm.
+      - purger_pii
+      - cles_pii
+      - nao_ro
+  L-01:
+    regle: "Double écriture coop = seul chemin d'écriture coop vers le registre ; un lieu coop absent du registre est signalé, pas inscrit (SEPT #2102)"
+    fichiers:
+      - etl/coherence_lieux_coop.py
+      - tests/coop/test_coherence_lieux_coop.py
     objets:
       - lieu_inclusion_registre
   L-04:
-    regle: "Listes vides : {} et NULL équivalents dans tous les comparateurs"
-    fichiers:
-      - etl/load/registre_lieux_coop.py
+    regle: "Listes vides : {} et NULL équivalents dans tous les comparateurs (la vue divergences ; le filet qui comparait aussi est supprimé, #2102)"
     objets:
       - lieu_divergences_coop
-  L-05:
-    regle: "Critères d'affichage carte d'un lieu : référencé + visible + non supprimé (toutes origines, V167)"
+  L-11:
+    regle: "Une correction MIN sur un lieu coop tient (ni signalée ni touchée par la vérification) ; lieu_divergences_coop = indicateur d'écarts légitimes, plus une anomalie (SEPT #2102)"
     fichiers:
+      - etl/coherence_lieux_coop.py
+      - tests/coop/test_coherence_lieux_coop.py
+      - verification-coherence-lieux-coop-dag.py
+    objets:
+      - lieu_divergences_coop
+  L-03:
+    regle: "Vérification quotidienne en lecture seule (lieu coop absent du registre, inscription orpheline, inscription supprimée sous un lieu coop vivant sans décision de MIN — 27/10/2026 ; verdict OK/NOK, rien n'est corrigé) ; nombre de médiateurs d'un lieu calculé à la lecture par les vues (V185, SEPT #2102)"
+    fichiers:
+      - verification-coherence-lieux-coop-dag.py
+      - etl/coherence_lieux_coop.py
+      - tests-unitaires/coop/test_coherence_lieux_coop.py
+      - tests/coop/test_coherence_lieux_coop.py
+    objets:
+      - lieu_inclusion.mediateurs_en_activite
+      - nombre_de_médiateurs
+  L-05:
+    regle: "Critères d'affichage carte d'un lieu : `visible = true` + non supprimé — l'identifiant mednum n'est pas un critère, un NULL de visibilité n'est pas publié (jamais arbitré) ; `id` est celui du registre (V192, ADR-003, SEPT #2166)"
+    fichiers:
+      - database/migrations/V192_20261027__carto_visibilite_independante_de_l_id_mednum.sql
       - tests/carto/cas_cycle_de_vie_lieux.yml
       - tests/carto/test_cycle_de_vie_lieux.py
+      - tests/carto/cas_visibilite.yml
+      - tests/carto/test_visibilite_api_carto.py
     objets:
       - api.carto
   L-06:
-    regle: "Le fichier national ne pilote l'état que des lignes externes (ni coop, ni touchées par MIN) et ne rallume jamais un lieu supprimé"
+    regle: "Le fichier national ne pilote l'état que des lignes externes (ni coop, ni touchées par MIN), ne rallume jamais un lieu supprimé, et son extinction ne vide plus l'identifiant — la réapparition fonctionne (SEPT #2166)"
     fichiers:
       - carto-dag-import.py
       - etl/load/carto_integration_lieux.py
+      - tests/carto/test_reapparition.py
+      - etl/load/carto_integration_lieux.py
       - tests/carto/cas_cycle_de_vie_lieux.yml
       - tests/carto/test_cycle_de_vie_lieux.py
+    objets:
+      - GARDE_LIGNE_EXTERNE
+  L-16:
+    regle: "Un critère de publication, trois écrivains : la machine pour les lignes externes (présent au fichier = true, absent = false), un humain dans la Coop, un humain dans MIN. Le partage est un interrupteur dur (GARDE_LIGNE_EXTERNE), qui garde l'allumage comme l'extinction. ⚠️ Il teste une ÉCRITURE (updated_at_min IS NULL), pas une décision : toute écriture MIN soustrait le lieu au pilotage machine, d'où un lieu dont plus aucun écrivain ne répond (décision PO du 30/10/2026)"
+    fichiers:
+      - etl/load/carto_integration_lieux.py
+      - tests/carto/cas_cycle_de_vie_lieux.yml
+      - tests/carto/test_cycle_de_vie_lieux.py
+    objets:
+      - GARDE_LIGNE_EXTERNE
+      - SQL_REACTIVER_PRESENTS
+      - sql_desactiver_absents
+  L-13:
+    regle: "Garde volumétrique : la référence est la population EXTERNE, celle que le fichier national décrit et dont integration_lieux pilote l'état (SEPT #2167)"
+    fichiers:
+      - etl/load/load_to_postgresql.py
+      - etl/load/carto_integration_lieux.py
+      - tests/carto/test_garde_volumetrique.py
+      - carto-dag-import.py
+    objets:
+      - SQL_NB_REFERENCE
+      - GARDE_LIGNE_EXTERNE
+  L-14:
+    regle: "Pierre tombale : un lieu supprimé n'est jamais recréé par le flux national, et le flux n'écrit plus dedans. La clef est le SEGMENT (mémoire d'appariement), pas l'identifiant composite (SEPT #2174). Une paire certaine vers un lieu supprimé retire de la carte la fiche externe qui porte le record (SEPT #2233)"
+    fichiers:
+      - etl/load/carto_integration_lieux.py
+      - tests/carto/test_pierre_tombale.py
+      - tests/carto/cas_cycle_de_vie_lieux.yml
+    objets:
+      - main.lieu_appariement
+  L-12:
+    regle: "La mémoire d'appariement (V152) est consultée à l'ingestion : un record apparié ne crée pas de doublon, l'identité publique revient à la fiche du registre, et une décision humaine négative n'est jamais contournée (SEPT #1855). Elle retient aussi les segments des fiches non coop, qui adoptent l'identifiant recomposé quand le leur quitte le flux ; un segment partagé n'y entre pas (V195, SEPT #2218)"
+    fichiers:
+      - etl/load/carto_integration_lieux.py
+      - tests/carto/test_appariement_ingestion.py
+      - tests/carto/test_segments_externes.py
+      - lieu-appariement-dag.py
+    objets:
+      - main.lieu_appariement
+  L-15:
+    regle: "Aucun identifiant mednum ne porte plus de segment Coop : les composites sont normalisés (V193, 1 747 lieux) et ceux faits uniquement de segments Coop sont vidés (V194, 6 239 lieux connus de la seule Coop). La voie carto_id se suffit à elle-même, la mémoire d'appariement n'est plus la seule clef, et le registre ne publie plus une clef que personne n'émet (SEPT #2180)"
+    fichiers:
+      - database/migrations/V193_20261029__normaliser_identifiants_segment_coop.sql
+      - database/migrations/V194_20261030__vider_identifiants_purement_coop.sql
+      - tests/carto/test_normalisation_segments_coop.py
+      - tests/carto/test_vidage_identifiants_purement_coop.py
+    objets:
+      - audit.normalisation_id_segment_coop
+      - audit.vidage_id_purement_coop
   L-07:
-    regle: "Filtre de publication opendata des lieux"
+    regle: "Publication opendata des lieux : visible ET non supprimé — l'identifiant mednum n'est pas un critère, un NULL de visibilité n'est pas publié ; même population que la carte (V187, ADR-003)"
+    fichiers:
+      - database/migrations/V187_20261026__opendata_publication_independante_de_l_id_mednum.sql
     objets:
       - opendata.
+  L-08:
+    regle: "Délai carte : la copie du site n'a pas de TTL, elle est invalidée dès qu'un lieu a été modifié dans MIN ou dans la coop — tick de 10 min, watermark partagé du dernier reset réussi, 5 min minimum entre deux resets (SEPT #2027)"
+    fichiers:
+      - carto-cache-reset-lieux-modifies-dag.py
+      - carto-cache-reset-dag.py
+      - etl/core/carto_cache.py
+      - tests-unitaires/carto/test_core_carto_cache.py
+  L-17:
+    regle: "Label de lieu « Conseillers numériques » dérivé par la vue de référence main.lieu_dispositifs (V198, DS-ADR-004) : dispositifs_publics si un conseiller en poste est affiché (api.carto, opendata), dispositifs_internes s'il exerce, masqué ou non (MIN) ; union avec les dispositifs déclarés ; jamais stocké au registre"
+    fichiers:
+      - database/migrations/V197_20261103__carto_label_lieu_conseillers_numeriques.sql
+      - database/migrations/V198_20261103__lieu_dispositifs_et_cn_en_poste_derives.sql
+      - docs/adr/004-valeur-derivee-calculee-jamais-stockee.md
+      - tests/carto/cas_visibilite.yml
+      - tests/carto/test_visibilite_api_carto.py
+    objets:
+      - api.carto
+      - opendata.
+      - lieu_dispositifs
+      - conseiller_numerique_en_poste
   L-09:
     regle: "Fraîcheur mednum : pas d'expiration globale, mergeOldLieux ~6 mois (documentée dans le docstring)"
     fichiers:
       - carto-dag-import.py
   P-02:
-    regle: "Visibilité carte d'une personne : expose = lieu_actif ∧ compte_coop_actif ∧ visible_coop ∧ emploi_autorise (deleted_at NON retenu, V171) ; adresse publiée = COALESCE(coop.users.email, mail_pro), jamais mail_perso"
+    regle: "Visibilité carte d'une personne : expose = lieu_actif ∧ compte_coop_actif ∧ visible_coop ∧ emploi_autorise ∧ ¬rupture_sans_choix (V186, règle partagée avec la Coop), appliquée aussi par la recherche par nom api.get_carto_mediateur (V206, #240) (deleted_at NON retenu, V171) ; libellé « Conseiller Numerique » = affectation idposte active (est_cn), emploi_autorise sur a_ete_cn (V196) ; adresse publiée = COALESCE(coop.users.email, mail_pro), jamais mail_perso"
     fichiers:
+      - database/migrations/V196_20261103__carto_est_cn_affectation_idposte_active.sql
+      - database/migrations/V206_20261216__get_carto_mediateur_visibilite_coop.sql
       - tests/carto/cas_visibilite.yml
       - tests/carto/test_visibilite_api_carto.py
     objets:
       - personne_visibilite_carto
+      - get_carto_mediateur
   P-03:
-    regle: "est_active idposte pilotée par les contrats (date_rupture)"
+    regle: "est_active idposte pilotée par les contrats (date_rupture), recalculée pour toutes les affectations idposte"
     fichiers:
       - schema-idPoste.py
+      - etl/load/idposte.py
+      - etl/core/idposte.py
+      - tests/test_idposte_recalcul_affectations.py
+      - tests-unitaires/idposte/test_garde_volume.py
   P-05:
     regle: "Fusion automatique de personnes sous gardes strictes"
     fichiers:
@@ -102,7 +218,11 @@ assertions:
     objets:
       - personne_affectations_lieu
   C-01:
-    regle: "Coordonnées carte lues en direct du compte coop, repli idposte, téléphone normalisé E.164"
+    regle: "Email carte lu en direct du compte coop, repli idposte (mail_pro) ; aucun téléphone de personne publié par api.carto (V204, #2431)"
+    fichiers:
+      - database/migrations/V204_20261210__api_carto_retirer_telephone_mediateurs.sql
+      - tests/carto/cas_visibilite.yml
+      - tests/carto/test_visibilite_api_carto.py
     objets:
       - normaliser_telephone
       - api.carto

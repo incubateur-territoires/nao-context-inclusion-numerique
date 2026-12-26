@@ -15,7 +15,7 @@ Memoire du rapprochement entre un lieu du registre (lieu_id -> llm.lieu_inclusio
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 10,661 |
+| **Row Count** | 23,739 |
 
 ## Columns (18)
 

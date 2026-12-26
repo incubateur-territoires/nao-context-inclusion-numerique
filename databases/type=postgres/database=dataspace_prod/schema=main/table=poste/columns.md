@@ -15,7 +15,7 @@ Postes Conseiller numerique (dispositif CnFS / idposte). Un poste = un financeme
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 8,788 |
+| **Row Count** | 9,103 |
 
 ## Columns (15)
 

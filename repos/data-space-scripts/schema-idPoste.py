@@ -16,6 +16,7 @@ from airflow.providers.standard.operators.python import PythonOperator
 from airflow.sdk import Param
 from psycopg2.extras import execute_values
 
+from etl.load.idposte import SQL_RECALCULER_AFFECTATIONS_IDPOSTE
 from etl.transform.ingest.postes_conum import dedup_rows_by_structure_tp_id
 from etl.transform.ingest.postes_conum import main
 from mattermost_notifier import MattermostNotifier
@@ -132,6 +133,7 @@ def _read_silver(db_conn_id, table, run_id):
         conn.close()
     return pd.DataFrame(rows, columns=cols, dtype=object)
 
+
 # === Notifier ===
 # Récupérer les variables du Webhook
 webhook = Variable.get("MATTERMOST_WEBHOOK_URI")
@@ -153,9 +155,16 @@ def dag_failure_callback(context):
     notifier.notify(context, "DAG", "FAILURE")
 
 
+def task_failure_callback(context):
+    # Le message DAG ne porte pas la raison de l'échec ; celui de la tâche
+    # oui (ex. garde de volume : mesures et seuil dépassé).
+    notifier.notify(context, "Task", "FAILURE")
+
+
 default_args = {
     "owner": "airflow",
     "retries": 0,
+    "on_failure_callback": task_failure_callback,
 }
 
 
@@ -179,6 +188,14 @@ with DAG(
             description="Identifiant Airflow de la connexion à la base de données PostgreSQL.",
         ),
         "working_dir": "/tmp/tmp.8EE4C22C",
+        "garde_baisse_max_pct": Param(
+            default=5.0,
+            type="number",
+            minimum=0,
+            maximum=100,
+            title="Garde de volume : baisse maximale tolérée (%)",
+            description="Le run est bloqué avant tout chargement si le nombre de contrats (ou de contrats non rompus) de l'export baisse de plus de ce pourcentage par rapport à la base cible. Distinct du seuil_tolerance de ci-cd-dag (voir docs/guides/ci-cd-orchestrator.md) ; depuis l'orchestrateur, se règle via conf_cible.",
+        ),
     },
 ) as dag:
 
@@ -306,10 +323,7 @@ with DAG(
                     # littéral) ; pd.isna couvre None / pd.NA / NaT.
                     rows = [
                         [run_id]
-                        + [
-                            None if pd.isna(record[c]) else str(record[c])
-                            for c in cols
-                        ]
+                        + [None if pd.isna(record[c]) else str(record[c]) for c in cols]
                         for record in table_data.to_dict("records")
                     ]
                     execute_values(
@@ -386,8 +400,10 @@ with DAG(
                         )
                     ),
                     rejets_sink=make_rejets_sink(
-                        source_conn, context["run_id"],
-                        flux="idposte__structure", etape="enrichissement",
+                        source_conn,
+                        context["run_id"],
+                        flux="idposte__structure",
+                        etape="enrichissement",
                     ),
                 )
                 geocodeur.geocoder_dataframe(
@@ -404,6 +420,52 @@ with DAG(
         except Exception as e:
             logging.error(f"Erreur lors de l'enrichissement des structures : {e}")
             raise
+
+    def garde_volume(**context):
+        """Bloque le run si l'export est nettement plus petit que ce qui est
+        en base (export partiel). Placée avant tout TRUNCATE : un run bloqué
+        laisse la base cible intacte. Comparée à la base cible du run, pas au
+        run de test du DAG ci-cd, car le run prod re-télécharge le fichier."""
+        from airflow.exceptions import AirflowFailException
+
+        from etl.core.idposte import evaluer_garde_volume
+
+        db_conn_id = context["params"]["db_conn_id"]
+        baisse_max_pct = float(context["params"]["garde_baisse_max_pct"])
+        hook = PostgresHook(postgres_conn_id=db_conn_id)
+        conn = hook.get_conn()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT count(*), count(*) FILTER (WHERE date_rupture IS NULL) "
+                    "FROM main.contrat"
+                )
+                en_base = cursor.fetchone()
+                cursor.execute(
+                    "SELECT count(*), count(*) FILTER (WHERE date_rupture IS NULL) "
+                    "FROM staging.idposte__contrat WHERE run_id = %s",
+                    (context["run_id"],),
+                )
+                dans_fichier = cursor.fetchone()
+        finally:
+            conn.close()
+
+        mesures = ("contrats", "contrats_non_rompus")
+        anomalies = evaluer_garde_volume(
+            dict(zip(mesures, en_base)),
+            dict(zip(mesures, dans_fichier)),
+            baisse_max_pct,
+        )
+        if anomalies:
+            raise AirflowFailException(
+                "Export idposte suspect, run bloqué avant chargement : "
+                + " ; ".join(anomalies)
+            )
+        logging.info(
+            "Garde de volume OK : base %s, fichier %s.",
+            dict(zip(mesures, en_base)),
+            dict(zip(mesures, dans_fichier)),
+        )
 
     def process_personne_upsert_file(**context):
         """Lit staging.idposte__personne et upsert des personnes dans main.personne en batch."""
@@ -1131,7 +1193,9 @@ with DAG(
             ).replace({pd.NA: None, "nan": None})
 
             if data.empty:
-                logging.warning("Aucune structure consolidée. Aucun enregistrement inséré.")
+                logging.warning(
+                    "Aucune structure consolidée. Aucun enregistrement inséré."
+                )
                 return
 
             def _is_blank(v):
@@ -1594,6 +1658,15 @@ with DAG(
         conn_id="{{ params['db_conn_id'] }}",
         sql="TRUNCATE TABLE main.poste RESTART IDENTITY CASCADE;",
     )
+    garde_volume_task = PythonOperator(
+        task_id="garde_volume",
+        python_callable=garde_volume,
+    )
+    recalculer_affectations_idposte = SQLExecuteQueryOperator(
+        task_id="recalculer_affectations_idposte",
+        conn_id="{{ params['db_conn_id'] }}",
+        sql=SQL_RECALCULER_AFFECTATIONS_IDPOSTE,
+    )
     get_conum_file = PythonOperator(
         task_id="download_file",
         python_callable=download_from_s3,
@@ -1654,12 +1727,14 @@ with DAG(
         init_dir
         >> get_conum_file
         >> process_data_conum_task
+        >> garde_volume_task
         >> enrich_structures_caches_task
         >> process_enriched_structure_task
         >> process_personne_upsert_file_task
         >> truncate_contrat_table
         >> process_contrat_file_task
         >> process_personne_affectations_file_task
+        >> recalculer_affectations_idposte
         >> truncate_poste_table
         >> process_poste_file_task
         >> [truncate_formation_table, truncate_subvention_table]

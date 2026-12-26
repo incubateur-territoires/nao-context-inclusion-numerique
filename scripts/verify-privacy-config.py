@@ -41,9 +41,7 @@ INTERDITES = {
 # Vues supprimées en base mais encore présentes dans databases/ jusqu'au prochain
 # `nao sync` : retirées de la documentation, tolérées par les contrôles en attendant.
 # Vider l'entrée une fois le sync commité.
-RETIREES = {
-    "llm.activites_coop",  # V209 dataspace (#2015)
-}
+RETIREES: set[str] = set()
 
 SCHEMAS_INTERDITS = {"source", "staging", "audit", "coop", "import", "api", "dataviz", "auth"}
 

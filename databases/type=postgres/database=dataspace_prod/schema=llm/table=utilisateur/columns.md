@@ -15,7 +15,7 @@ Comptes de l'application MIN, identite masquee (V102) : ni nom, ni prenom, ni co
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 2,433 |
+| **Row Count** | 4,644 |
 
 ## Columns (11)
 
