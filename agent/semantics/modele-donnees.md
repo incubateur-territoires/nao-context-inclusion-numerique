@@ -17,7 +17,7 @@ Les colonnes exactes sont dans `databases/…/columns.md` ; ici, le sens et les 
 | Utilisateur MIN | `llm.utilisateur` | `id` entier | Compte de l'application Mon inclusion numérique. Identité masquée : rôle, territoire, dates. |
 | Gouvernance | `llm.gouvernance` | `departement_code` | Une par département ; note de contexte. |
 | Feuille de route, action, comité, demande de subvention | `min.*` | `id` | Pilotage France Numérique Ensemble par département. |
-| Activité Coop | `llm.activites_coop` | `coop_id` | Un accompagnement déclaré par un médiateur (individuel ou collectif). Millions de lignes. |
+| Activité Coop | `llm.coop_activites` | `id` uuid | Un accompagnement déclaré par un médiateur (individuel ou collectif). Millions de lignes. Rattachement à l'entrepôt : `agent/semantics/coop.md`. |
 
 ## Identifiants : formes et pièges
 
@@ -58,7 +58,9 @@ main.contrat.personne_id / structure_id ► llm.personne / llm.structure_adminis
 main.subvention.poste_id ───────────────► main.poste.id
 main.personne_affectations_emploi ──────► personne_id ⋈ structure_administrative_id (est_active)
 main.personne_affectations_lieu ────────► personne_id ⋈ lieu_id (est_active)
-llm.activites_coop ─────────────────────► personne_id, lieu_id (NULL si à distance / à domicile), lieu_code_insee
+llm.coop_activites.structure_id ────────► llm.lieu_inclusion.structure_coop_id (NULL si à distance / à domicile)
+llm.coop_activites.mediateur_id ────────► llm.coop_mediateurs.id → user_id → llm.personne.coop_id
+llm.coop_activites.structure_employeuse_main_id ► llm.structure_administrative.id
 llm.structure_administrative.adresse_id ► llm.adresse.id   (idem llm.lieu_inclusion.adresse_id)
 llm.evenement.user_id ──────────────────► llm.utilisateur.id
 llm.gouvernance.departement_code ───────► llm.membre.gouvernance_departement_code
@@ -112,7 +114,7 @@ un seuil = appariement automatique.
 - `llm.membre.categorie_membre` : `structure`, `epci`, `commune`, `departement`,
   `prefecture_departementale`, `prefecture_regionale`… ; `statut` : `candidat`,
   `confirme`, `supprimer`.
-- `llm.activites_coop.type` : `individuel`, `collectif`.
+- `llm.coop_activites.type` : `individuel`, `collectif`.
 
 ## Territoires
 

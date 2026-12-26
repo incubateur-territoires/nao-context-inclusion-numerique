@@ -72,15 +72,37 @@ plus de lignes que la table de base filtrée (`SELECT count(*) FROM
 llm.coop_activite_coordination WHERE suppression IS NULL`). S'il en a plus, une
 jointure multiplie.
 
+## Recette : rattacher une activité au lieu, à la personne et à l'employeuse
+
+```sql
+SELECT a.id, a.type, a.date, a.duree, a.lieu_code_insee, a.accompagnements_count,
+       li.id AS lieu_id,                     -- NULL = à distance / à domicile
+       p.id  AS personne_id,                 -- le médiateur dans l'entrepôt
+       a.structure_employeuse_main_id        -- employeuse au moment de l'activité
+FROM llm.coop_activites a
+LEFT JOIN llm.lieu_inclusion li ON li.structure_coop_id = a.structure_id
+LEFT JOIN llm.coop_mediateurs m ON m.id = a.mediateur_id
+LEFT JOIN llm.personne p        ON p.coop_id = m.user_id
+WHERE a.suppression IS NULL                  -- la vue ne filtre pas les supprimées
+```
+
+`structure_coop_id` et `coop_id` sont uniques : ces jointures ne multiplient pas les
+lignes. Rattacher une activité à une structure = `structure_employeuse_main_id`
+(→ `llm.structure_administrative.id`), pas l'employeuse actuelle du médiateur.
+
+Bénéficiaires d'un ensemble d'activités : joindre `llm.coop_accompagnements acc ON
+acc.activite_id = a.id` puis `llm.coop_beneficiaires b ON b.id = acc.beneficiaire_id` ;
+`count(*)` = accompagnements, `count(DISTINCT b.id)` = bénéficiaires, répartitions par
+`count(*) FILTER (WHERE b.genre = 'feminin')`, `b.statut_social`, `b.tranche_age_derivee`.
+
 ## Pièges
 
 - Dans la Coop, `structure_id` désigne presque toujours un **lieu** (`coop_lieu_inclusion`)
   et non une structure employeuse : lire la relation avant de joindre.
 - Suppression logique partout : `suppression` (timestamp) non nul = supprimé ; `deleted`
   sur `coop_users`. Les activités supprimées restent en base.
-- `llm.activites_coop` (entrepôt, V144) est déjà une projection de `coop.activites`
-  jointe aux entités canoniques (`personne_id`, `lieu_id`) : pour un agrégat
-  « entrepôt », la préférer ; pour le détail Coop (statut d'un compte, équipe,
-  lieu déclaré par un médiateur), utiliser `llm.coop_*`.
+- Thématiques et matériels sont des codes snake_case (`banque_et_achats_en_ligne`,
+  `prendre_en_main_du_materiel`, `email`…) : filtrer par `'email' = ANY(a.thematiques)`,
+  jamais par un libellé avec espaces.
 - Les ids Coop sont des uuid, ceux de l'entrepôt des entiers : ne jamais les comparer
   directement ; passer par `coop_id` / `structure_coop_id`.
