@@ -54,9 +54,9 @@ PostgREST fournit également le filtrage, la pagination et le tri via des query 
 | `main`      | Tables métier (structures, personnes, contrats, adresses)|
 | `admin`     | Données administratives (collectivités territoriales)    |
 | `reference` | Données de référence (catégories juridiques, etc.)       |
-| `dataviz`   | Vues pour Metabase                                       |
 | `import`    | Données brutes importées par les ETL                     |
 | `min`       | Données programme Minimum (feuilles de route)            |
+| `dataviz`   | File de revue des appariements de lieux (seule vue depuis V208) |
 
 Les rôles PostgREST n'ont accès qu'aux schémas `auth` et `api`. Les vues du schéma `api` lisent les données des autres schémas (`main`, `admin`, `reference`, etc.) via des jointures, ce qui isole les tables métier des consommateurs de l'API.
 
@@ -103,9 +103,18 @@ CREATE TABLE auth.token(
 
 Pour **révoquer un token** sans le régénérer, il suffit de passer `active` à `false`. Les tokens expirés (`expiration_date < now()`) sont automatiquement désactivés (V035).
 
-**Monitoring** : deux vues Metabase dans le schéma `dataviz` permettent de suivre les tokens :
-- `dataviz.tokens` : liste de tous les tokens avec leur statut
-- `dataviz.tokens_to_renew` : tokens expirant dans les 30 jours et n'ayant pas de remplacement actif
+**Monitoring** : les vues Metabase `dataviz.tokens` / `dataviz.tokens_to_renew` ont été supprimées avec Metabase (V208). Tokens à renouveler (expirant dans les 30 jours sans remplaçant actif pour le même rôle) :
+
+```sql
+SELECT token_id, pg_role, comment, expiration_date, active
+FROM auth.token t
+WHERE expiration_date < now() + interval '30 days'
+  AND NOT EXISTS (
+    SELECT 1 FROM auth.token n
+    WHERE n.active AND n.expiration_date > now() + interval '30 days'
+      AND n.pg_role = t.pg_role)
+ORDER BY pg_role, created_at;
+```
 
 ### Fonction de validation `auth.check_token()`
 
@@ -206,109 +215,15 @@ GRANT EXECUTE ON FUNCTION api.ma_fonction TO postgrest_xxx;
 
 ### Vues (GET)
 
-#### `GET /carto`
+Le contrat de chaque vue (colonnes, types, filtres, rôles autorisés, exemples d'appel, écarts avec le standard LaMednum) est décrit dans une fiche du [schéma de données](../schema/README.md) : c'est la référence, cette page ne la duplique pas.
 
-Cartographie nationale de l'inclusion numérique. Suit le [schéma data.gouv.fr](https://schema.data.gouv.fr/LaMednum/standard-mediation-num/1.0.1/documentation.html).
-
-| Colonne                            | Type    | Description                                            |
-|------------------------------------|---------|--------------------------------------------------------|
-| `id`                               | varchar | Identifiant cartographie nationale                     |
-| `pivot`                            | varchar | SIRET ou RNA (ou `00000000000000`)                     |
-| `nom`                              | varchar | Nom de la structure                                    |
-| `adresse`                          | jsonb   | Objet JSON (numero_voie, nom_voie, code_postal, commune, code_insee) |
-| `latitude` / `longitude`           | float   | Coordonnées WGS84 EPSG:4326                           |
-| `typologie`                        | array   | Typologies de la structure                             |
-| `telephone`                        | text    | Numéro de téléphone                                    |
-| `courriels`                        | text    | Courriels (séparés par `\|`)                           |
-| `site_web`                         | text    | URL du site internet                                   |
-| `horaires`                         | text    | Horaires au [format OSM](https://wiki.openstreetmap.org/wiki/Key:opening_hours/specification) |
-| `presentation_resume`              | text    | Courte description                                     |
-| `presentation_detail`              | text    | Description détaillée                                  |
-| `source`                           | text    | Source de la donnée                                    |
-| `itinerance`                       | array   | Lieu itinérant                                         |
-| `date_maj`                         | timestamp | Dernière mise à jour                                 |
-| `services`                         | array   | Types d'accompagnement proposés                        |
-| `publics_specifiquement_adresses`  | array   | Types de public accueilli                              |
-| `prise_en_charge_specifique`       | array   | Publics à besoins particuliers accompagnés             |
-| `frais_a_charge`                   | array   | Conditions financières d'accès                         |
-| `dispositif_programmes_nationaux`  | array   | Programmes nationaux                                   |
-| `formations_labels`                | array   | Formations et labels obtenus                           |
-| `autres_formations_labels`         | array   | Autres formations ou labels                            |
-| `modalites_acces`                  | array   | Modalités d'accès au lieu                              |
-| `modalites_accompagnement`         | array   | Types d'accompagnement                                 |
-| `prise_rdv`                        | text    | Lien de prise de rendez-vous                           |
-| `mediateurs`                       | jsonb   | Liste des médiateurs (nom, prénom, label, email, tel)  |
-
-Filtre : seules les structures ayant un `structure_cartographie_nationale_id` et `visible_pour_cartographie_nationale = true` sont retournées.
-
-Rôles autorisés : `postgrest_anct_carto`, `postgrest_anct_incub`, `postgrest_anct_data_incl`
-
-Migrations : `V007`, `V023`, `V024`, `V030`
-
----
-
-#### `GET /carto_region`
-
-Nombre de lieux d'inclusion numérique agrégé par région.
-
-| Colonne        | Type    | Description                  |
-|----------------|---------|------------------------------|
-| `code`         | varchar | Code région                  |
-| `nom`          | varchar | Nom de la région             |
-| `nombre_lieux` | integer | Nombre de lieux              |
-
-Rôles autorisés : `postgrest_anct_carto`
-
-Migration : `V011`
-
----
-
-#### `GET /carto_departement`
-
-Nombre de lieux d'inclusion numérique agrégé par département.
-
-| Colonne        | Type    | Description                  |
-|----------------|---------|------------------------------|
-| `code`         | varchar | Code département             |
-| `nom`          | varchar | Nom du département           |
-| `nombre_lieux` | integer | Nombre de lieux              |
-
-Rôles autorisés : `postgrest_anct_carto`
-
-Migration : `V011`
-
----
-
-#### `GET /aidants_connect`
-
-Personnes référencées dans le dispositif Aidants Connect.
-
-| Colonne               | Type    | Description                                   |
-|-----------------------|---------|-----------------------------------------------|
-| `aidant_connect_id`   | varchar | Identifiant Aidants Connect                   |
-| `id`                  | integer | Identifiant DataSpace de la personne           |
-| `nb_accompagnements`  | integer | Nombre de démarches réalisées via Aidants Connect |
-| `code_insee`          | varchar | Code INSEE de la commune de la structure employeuse |
-| `structure_employeuse`| jsonb   | Objet JSON (id, nom, adresse, code_insee, commune, departement) |
-
-Rôles autorisés : `postgrest_anct_incub`
-
-Migration : `V028`
-
----
-
-#### `GET /feuille_de_route`
-
-Agrégat des feuilles de route départementales du programme MIN (Minimum Inclusion Numérique).
-
-| Colonne        | Type  | Description                                                   |
-|----------------|-------|---------------------------------------------------------------|
-| `total`        | int   | Nombre total de feuilles de route en France                   |
-| `departements` | jsonb | Tableau JSON `[{code_departement, nom_departement, nb_feuilles}]` trié par nb_feuilles DESC |
-
-Rôles autorisés : `postgrest_anct_incub`
-
-Migration : `V028`
+| Endpoint | Fiche | Contenu |
+|---|---|---|
+| `GET /carto` | [`api.carto`](../schema/api.carto.md) | Lieux d'inclusion numérique publiés sur la cartographie nationale, alignés sur le [schéma data.gouv.fr](https://schema.data.gouv.fr/LaMednum/standard-mediation-num/1.0.1/documentation.html) |
+| `GET /carto_region` | [`api.carto_region`](../schema/api.carto_region.md) | Nombre de lieux par région |
+| `GET /carto_departement` | [`api.carto_departement`](../schema/api.carto_departement.md) | Nombre de lieux par département |
+| `GET /aidants_connect` | [`api.aidants_connect`](../schema/api.aidants_connect.md) | Personnes référencées dans Aidants Connect et leur structure employeuse |
+| `GET /feuille_de_route` | [`api.feuille_de_route`](../schema/api.feuille_de_route.md) | Agrégat des feuilles de route départementales (MIN) |
 
 ---
 
@@ -343,7 +258,7 @@ curl -X POST "https://api.example.com/rpc/get_carto_mediateur" \
 
 **Réponse** (JSONB) :
 
-Les résultats sont triés par score de similarité décroissant. Seules les structures visibles pour la cartographie nationale sont retournées.
+Les résultats sont triés par score de similarité décroissant. Un médiateur n'est trouvable que sur les lieux où il est publié dans `api.carto` (même règle, `main.personne_visibilite_carto.expose`, depuis V206) : lieu publié (`visible_pour_cartographie_nationale`, non supprimé) et porteur d'un identifiant cartographie (clé `id`). Son choix de confidentialité est lu en direct dans la Coop (`coop.mediateurs.is_visible`).
 
 ```json
 {
@@ -370,7 +285,7 @@ Sécurité : `SECURITY DEFINER`
 
 Rôles autorisés : `postgrest_anct_carto`
 
-Migrations : `V024`, `V027`, `V029`
+Migrations : `V024`, `V027`, `V029`, `V062`, `V063`, `V098`, `V123`, `V206`
 
 ---
 

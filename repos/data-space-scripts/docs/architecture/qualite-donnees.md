@@ -85,13 +85,13 @@ AND (SELECT count(*) * 1.2 FROM main.personne);
 ```
 
 ```
-transform ──► tests_staging ──► load ──► tests_main ──► (publish api/dataviz)
+transform ──► tests_staging ──► load ──► tests_main ──► (publish api)
                    │                          │
                    └── échec → DAG rouge + alerte Mattermost, main intact
 ```
 
 Point structurant : tant que `tests_staging` échoue, **`main` n'est pas touché**. Les
-consommateurs (MIN, API, Metabase) voient des données vieilles mais justes — jamais des
+consommateurs (MIN, API) voient des données vieilles mais justes — jamais des
 données fraîches et fausses. C'est le compromis correct.
 
 ### 2. Table de quarantaine

@@ -57,8 +57,8 @@ docs/
 | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | [postes-conseiller-numerique.md](reference/postes-conseiller-numerique.md) ⚠️               | Écran des postes CN et vue `min.postes_conseiller_numerique_synthese` (le SQL cité ne correspond plus à la vue) |
 | [couche-anticorruption-statistiques.md](reference/couche-anticorruption-statistiques.md) ⚠️ | Couche d'anticorruption des statistiques coop (cite des tables supprimées)                                      |
-| [api-coop-statistiques.md](reference/api-coop-statistiques.md)                              | Gateway de l'API coop pour les statistiques                                                                     |
 | [seo-vitrine.md](reference/vitrine/seo-vitrine.md)                                          | Métadonnées SEO du site vitrine                                                                                 |
+| [super-admin.md](reference/super-admin.md)                                                  | Ce qu'est un super admin : la capacité à changer de rôle, de territoire ou de structure, sans droit en plus     |
 
 ## Décisions
 
@@ -66,9 +66,16 @@ docs/
 
 ## Chantiers en cours
 
-| Chantier                             | Documents                                                                                                                    |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Membres de gouvernance mal rattachés | [constat-membres-gouvernance-mal-raccroches.md](chantiers/membres-gouvernance/constat-membres-gouvernance-mal-raccroches.md) |
+| Chantier                               | Documents                                                                                                                    |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Pré-audit RGAA du site vitrine (#2238) | [pre-audit-vitrine.md](chantiers/2238-pre-audit-rgaa-vitrine/pre-audit-vitrine.md)                                           |
+| Membres de gouvernance mal rattachés   | [constat-membres-gouvernance-mal-raccroches.md](chantiers/membres-gouvernance/constat-membres-gouvernance-mal-raccroches.md) |
+
+## Archives
+
+| Chantier clos                                                                                                                  | Documents                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lieux Coop modifiables dans MIN (#2101), clos le 15/10/2026 ; décision : [ADR-006](adr/006-lieux-coop-modifies-au-registre.md) | [conception-lieux-coop-modifiables.md](archive/2101-lieux-coop-modifiables/conception-lieux-coop-modifiables.md), [proposition-coop-double-ecriture-min.md](archive/2101-lieux-coop-modifiables/proposition-coop-double-ecriture-min.md) |
 
 ## Documentation dans les autres dépôts
 

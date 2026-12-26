@@ -15,7 +15,7 @@ Lieux d'activite declares par un mediateur : mediateur_id -> llm.coop_mediateurs
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 15,233 |
+| **Row Count** | 14,643 |
 
 ## Columns (11)
 

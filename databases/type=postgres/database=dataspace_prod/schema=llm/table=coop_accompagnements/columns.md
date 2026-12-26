@@ -15,7 +15,7 @@ Liaison activite (activite_id -> llm.coop_activites) x beneficiaire (beneficiair
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 7,269,377 |
+| **Row Count** | 7,566,511 |
 
 ## Columns (4)
 

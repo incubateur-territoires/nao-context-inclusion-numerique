@@ -15,7 +15,7 @@ Personnes rattachees a un lieu d'inclusion (donnees coop, V151). personne_id -> 
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 14,455 |
+| **Row Count** | 14,097 |
 
 ## Columns (7)
 

@@ -15,7 +15,7 @@ Rendez-vous synchronises depuis RDV Service Public (organisation_id, motif_id, l
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 49,915 |
+| **Row Count** | 64,332 |
 
 ## Columns (22)
 

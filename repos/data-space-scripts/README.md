@@ -157,7 +157,7 @@ donnée finale, par exemple des contraintes d'unicité de clés, de combinaisons
 
 # Architecture globale
 
-A compléter avec le schéma Airflow + BDD + Metabase + API
+A compléter avec le schéma Airflow + BDD + API
 
 ## Base de données
 

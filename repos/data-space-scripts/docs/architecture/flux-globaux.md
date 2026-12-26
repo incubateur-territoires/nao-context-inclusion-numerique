@@ -10,6 +10,16 @@
 > n'existent plus (la Coop a retiré son client le 2026-08-20 et lit `main` en direct).
 > Les passages ci-dessous qui les mentionnent — boucle §5 incluse — sont historiques.
 >
+> ⚠️ **#2102 (2026-10-15)** : le DAG `coop-import` est **supprimé** ; le dataspace
+> n'appelle plus l'API Coop. Les données Coop sont lues en direct dans le schéma
+> `coop` ou écrites par l'application Coop dans `main` (double écriture des lieux
+> dans le registre `main.lieu_inclusion`, qui fait foi). Seule subsiste la
+> vérification en lecture seule `verification-coherence-lieux-coop` (08:00,
+> verdict OK/NOK sur Mattermost, n'écrit rien). Tous les passages qui décrivent
+> `coop-import` comme écrivain (diagrammes §1, tableaux §2 et §4, §5, §6) sont
+> historiques. Référence à jour : [`coop.md`](../reference/sources/coop.md) et
+> [`cycle-de-vie-lieux-personnes.md`](../reference/regles/cycle-de-vie-lieux-personnes.md).
+>
 > **À lire en priorité si** : tu touches `api.*` (PostgREST), tu modifies une
 > table `main.*` côté MIN, ou tu cherches à comprendre pourquoi une donnée
 > remonte / disparaît entre runs.
@@ -22,7 +32,7 @@
 flowchart TB
     subgraph DAGS["DAGs Airflow (ingest)"]
         direction LR
-        d1["coop-import<br/>← API Coop /v1"]
+        d1["coop-import (supprimé #2102)<br/>← API Coop /v1"]
         d2["schema-idPoste<br/>← CSV CoNum (S3)"]
         d3["aidants-connect-import<br/>← API Aidants Connect"]
         d4["carto-dag-import<br/>← mednum-cli<br/>(Hinaura, Fredo, Paca, Paris,<br/>+ API Coop /v1, …)"]
@@ -31,7 +41,7 @@ flowchart TB
     subgraph DATASPACE["DATASPACE — PostgreSQL ANCT"]
         direction TB
         importSchema[("import.carto<br/>staging")]
-        mainSchema[("schéma main.*<br/>structure · personne · personne_affectations · poste<br/>contrat · formation · subvention · adresse · contact<br/>contact_structure · activites_coop · coordination_mediation")]
+        mainSchema[("schéma main.*<br/>structure · personne · personne_affectations · poste<br/>contrat · formation · subvention · adresse · contact<br/>contact_structure")]
         minSchema[("schéma min.*<br/>feuille_de_route · gouvernance · action · membre · utilisateur…")]
         subgraph APISCHEMA["schéma api.* (PostgREST)"]
             direction LR
@@ -87,7 +97,7 @@ de deux DAGs ingest. MIN est à la fois consommateur direct du schéma `main.*`
 ```mermaid
 flowchart LR
     coopApp["Coop<br/>(coop-mediation-numerique)"]
-    d1["coop-import"]
+    d1["coop-import (supprimé #2102)"]
     d4["carto-dag-import<br/>(via mednum-cli)"]
     apiGetMed["api.get_mediateur"]
     mainSchema[("main.*")]
@@ -144,7 +154,7 @@ Récapitulatif rapide — détails dans les docs source dédiées.
 
 | DAG | Source amont | Tables écrites `main.*` | Marqueur |
 |---|---|---|---|
-| `coop-import` | API REST `coop-numerique.anct.gouv.fr/api/v1/` | `structure`, `personne`, `personne_affectations`, ~~`coordination_mediation`~~ (supprimée V157) (`activites_coop` : vue sur `coop.activites` depuis V144, plus d'écriture ETL) | `edited_by='coop'`, `source='coop'` (affectations) |
+| ~~`coop-import`~~ (supprimé #2102 ; remplacé par `verification-coherence-lieux-coop`, lecture seule, aucune écriture) | API REST `coop-numerique.anct.gouv.fr/api/v1/` (plus appelée) | `structure`, `personne`, `personne_affectations`, ~~`coordination_mediation`~~ (supprimée V157) (activités : lues dans `coop.activites`, plus d'écriture ETL depuis V144) | `edited_by='coop'`, `source='coop'` (affectations) |
 | `schema-idPoste` | CSV CoNum (S3 `IDPOSTE_S3_BUCKET`) | `structure`, `personne`, `personne_affectations`, `poste`, `contrat`, `formation`, `subvention`, `contact`, `contact_structure` | `edited_by='id-poste'`, `source='idposte'` |
 | `aidants-connect-import` | API `aidantsconnect.beta.gouv.fr/api/.../fne_*` | `structure`, `personne`, `personne_affectations` | `edited_by='aidants-connect'`, `source='aidants-connect'` |
 | `carto-dag-import` | clone GitHub `mednum-cli` (Hinaura, Fredo, Paca, Paris…) | `import.carto`, `structure`, `adresse` | `edited_by='carto'`, `source=<origine mednum>` |
@@ -165,12 +175,12 @@ Deux endpoints consommés (cf
 | Endpoint | Source SQL | Migration de référence |
 |---|---|---|
 | `GET /carto` | `VIEW api.carto` | V061 (filtre lieux actifs), V063 (filtre emploi non-AC), **V065** (élargissement contacts médiateurs : COALESCE coop→idposte, ajout branche AC, branche "médiateur non labellisé") |
-| `GET /rpc/get_carto_mediateur?name=…` | `FUNCTION api.get_carto_mediateur(text)` | V063 |
+| `GET /rpc/get_carto_mediateur?name=…` | `FUNCTION api.get_carto_mediateur(text)` | V063, **V206** (même règle que `api.carto` : lit `main.personne_visibilite_carto`) |
 
-Filtres injectés côté SQL : `est_active = true`, `type = 'lieu_activite'`,
-`is_visible IS DISTINCT FROM FALSE`, `visible_pour_cartographie_nationale = TRUE`,
-`structure_cartographie_nationale_id IS NOT NULL`, présence d'un
-`structure_emploi` non-AC actif.
+Filtres : les deux endpoints s'appuient sur `main.personne_visibilite_carto`
+(`expose`, choix de visibilité lu en direct dans la Coop) et sur le lieu publié
+(`visible_pour_cartographie_nationale = TRUE`, `deleted_at IS NULL`) ; la
+recherche par nom exige en plus `structure_cartographie_nationale_id IS NOT NULL`.
 
 → Consommation pure. Pas de boucle. Sensible aux choix d'agrégation des
 contacts faits dans la vue `api.carto`.
@@ -181,7 +191,7 @@ contacts faits dans la vue `api.carto`.
 `User`, `Mediateur`, `Structure`, `Activite`…). Aucune connexion DB directe au
 dataspace.
 
-**Produit** (vers le dataspace, ingéré par `coop-import`) :
+**Produit** (vers le dataspace, ingéré par `coop-import` jusqu'à sa suppression en #2102 ; plus aucun de ces endpoints n'est appelé) :
 - `/api/v1/structures`
 - `/api/v1/utilisateurs` (avec `emplois` et `lieu_activite` inline)
 - `/api/v1/activites?since=…`
@@ -282,7 +292,7 @@ MIN **n'écrit jamais** dans :
 - `main.personne`
 - `main.personne_affectations`
 - `main.poste`, `main.contrat`, `main.formation`, `main.subvention`
-- `main.activites_coop`, `main.coordination_mediation`
+- `main.coordination_mediation`
 
 Vérifié par grep sur tout `min/src/` : aucun `prisma.<table>.(create|update|delete|upsert)`
 sur ces tables.
@@ -464,8 +474,9 @@ table normalisée via `api.carto` (modifier la vue V065 pour lire
 
 `ApiCoopStatistiquesLoader` court-circuite le dataspace pour les stats CoNum.
 Conséquences :
-- Pas de cohérence garantie entre ce que MIN affiche et ce que les autres
-  outils (Metabase, dataviz interne) calculent depuis `main.*`.
+- Pas de cohérence garantie entre ce que MIN affiche et ce que l'entrepôt
+  calcule depuis `main.*` (les tableaux Metabase / `dataviz` qui le faisaient
+  ont été supprimés en décembre 2026, V208, #2053).
 - Si l'API Coop tombe ou change de format → MIN dégrade, sans alternative
   dans l'entrepôt.
 
@@ -512,10 +523,10 @@ acceptable.
   `postes_conseiller_numerique_synthese`. Le modèle V1/V2/bonifications QPV
   (cf `subventions-conseiller-numerique.md`) est-il aligné avec ce que MIN
   affiche dans son UI ? Pas vérifié dans ce doc.
-- **Activités Coop** : `main.activites_coop` est une **vue** sur
-  `coop.activites` depuis V144 (#1805) — plus d'écriture ETL, temps réel.
-  Consommée par les vues dataviz et par MIN (liste des lieux d'inclusion,
-  export CSV).
+- **Activités Coop** : lues en direct dans `coop.activites` par MIN et Nao
+  (plus d'écriture ETL depuis V144, #1805 ; la vue de compatibilité
+  `main.activites_coop` est supprimée par V209, #2015 ; les vues
+  dataviz qui la lisaient l'ont été par V208, #2053).
 - **`coordination_mediation`** : **supprimée (V157)** — était écrite par
   `coop-import` (`insert_coordination_mediation`) ; unique consommateur
   `api.get_mediateur`, supprimée en même temps.

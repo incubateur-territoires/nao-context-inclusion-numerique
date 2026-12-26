@@ -16,7 +16,7 @@ L'état de l'art (Monte Carlo, et la littérature "data observability") définit
 | **Volumétrie** | Le nombre de lignes est-il plausible ? | Une source renvoie 200 lignes au lieu de 40 000 (API paginée cassée) |
 | **Distribution** | Les valeurs sont-elles plausibles ? | Taux de NULL sur `siret` passe de 5 % à 60 % |
 | **Schéma** | La structure a-t-elle changé ? | Couvert par les data contracts (fiche 02) |
-| **Lineage** | D'où vient cette donnée, qui en dépend ? | "Si je change `main.structure`, qu'est-ce qui casse dans `api` et `dataviz` ?" |
+| **Lineage** | D'où vient cette donnée, qui en dépend ? | "Si je change `main.structure`, qu'est-ce qui casse dans `api` et MIN ?" |
 
 Principe : ces signaux sont **calculés automatiquement à chaque run et historisés** — les
 anomalies se détectent par comparaison avec l'historique, pas par des seuils devinés.
@@ -57,9 +57,10 @@ Chaque tâche significative écrit une ligne en fin d'exécution. Trois usages i
   Un DAG de supervision léger (ou un simple check quotidien) alerte sur Mattermost si un
   flux dépasse son SLA — **ce check attrape les échecs silencieux, y compris un DAG
   désactivé par erreur**, ce que l'alerting sur échec ne peut pas faire.
-- **Dashboard Metabase "santé du pipeline"** : l'équipe a déjà Metabase — un dashboard
-  fraîcheur/volumétrie/rejets par flux est le moyen le moins cher d'avoir de
-  l'observabilité visible par tous, métier inclus.
+- **Tableau de bord "santé du pipeline"** : un tableau fraîcheur/volumétrie/rejets par
+  flux est le moyen le moins cher d'avoir de l'observabilité visible par tous, métier
+  inclus. Metabase ayant été retiré (décembre 2026, V208, #2053), l'outil qui l'hébergerait
+  reste à choisir.
 
 ### 2. Exposer la fraîcheur aux consommateurs
 
@@ -80,7 +81,7 @@ Deux niveaux, complémentaires :
   déjà utile comme documentation exécutable.
 - **dbt docs** (si fiche 05 adoptée) : lineage colonne/table de toute la couche transform,
   généré gratuitement. C'est le lineage le plus utile au quotidien ("qui lit cette colonne ?").
-- Pour les vues `api`/`dataviz` gérées par Flyway : PostgreSQL connaît les dépendances
+- Pour les vues `api`/`opendata`/`llm` gérées par Flyway : PostgreSQL connaît les dépendances
   (`pg_depend`) — une requête de service "quelles vues dépendent de main.X" suffit,
   inutile d'outiller davantage.
 
@@ -96,7 +97,7 @@ Règle d'or : **une alerte ignorée deux fois doit être supprimée ou corrigée
 
 1. `admin.pipeline_metrics` + écriture depuis les tâches de load (1-2 jours).
 2. Check quotidien de fraîcheur vs SLA → alerte Mattermost.
-3. Dashboard Metabase "santé du pipeline".
+3. Tableau de bord "santé du pipeline" (outil à choisir).
 4. `inlets`/`outlets` sur les tâches des DAGs principaux ; dbt docs viendra avec la fiche 05.
 
 ## Pièges connus
@@ -106,7 +107,7 @@ Règle d'or : **une alerte ignorée deux fois doit être supprimée ou corrigée
 - **Alerting bavard** : trop d'alertes = zéro alerte. Commencer avec 3-4 alertes bloquantes
   maximum.
 - **Outil avant besoin** : pas besoin de plateforme d'observabilité dédiée (Monte Carlo,
-  Elementary…) à cette échelle — une table, un dashboard Metabase et deux checks couvrent
+  Elementary…) à cette échelle — une table, un tableau de bord et deux checks couvrent
   90 % de la valeur.
 
 ## Références

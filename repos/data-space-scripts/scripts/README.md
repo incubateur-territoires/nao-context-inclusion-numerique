@@ -51,3 +51,13 @@ ensuite caché dans `~/.npm`). Pas d'install globale nécessaire.
 
 - `scripts/export-doc-pdf.sh` — pipeline bash
 - `scripts/export-doc.css` — feuille de style print A4
+
+## Import des groupements — `importer_groupements.py`
+
+Charge les territoires des hubs et les structures des grands réseaux
+(SEPT #2373, DS-ADR-005). Dry-run par défaut, rejouable, tout ou rien.
+
+```bash
+DATABASE_URL=postgresql://... python3 scripts/importer_groupements.py \
+    --hubs hubs.csv --reseaux reseaux.csv [--candidats candidats.csv] [--apply]
+```

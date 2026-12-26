@@ -15,7 +15,7 @@ Participations a un rendez-vous (rdv_id -> llm.coop_rdvs) : statut de presence. 
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 74,682 |
+| **Row Count** | 98,562 |
 
 ## Columns (10)
 

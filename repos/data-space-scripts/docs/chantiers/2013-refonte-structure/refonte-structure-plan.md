@@ -1,7 +1,7 @@
 # Plan de refonte `main.structure` — phases et invariants
 
 > **Statut** : plan d'exécution du projet de refonte (cf
-> [`refonte-structure-modelisation.md`](refonte-structure-modelisation.md)
+> `refonte-structure-modelisation.md`
 > pour le cadrage et les décisions de modélisation,
 > [`refonte-structure-metriques.md`](refonte-structure-metriques.md) pour
 > les compteurs de non-régression utilisés à chaque jalon).
@@ -1140,7 +1140,7 @@ AC manquants sur la cartographie.
 
 ## Pointeurs
 
-- Cadrage modélisation : [`refonte-structure-modelisation.md`](refonte-structure-modelisation.md)
+- Cadrage modélisation : `refonte-structure-modelisation.md`
 - Métriques et baseline : [`refonte-structure-metriques.md`](refonte-structure-metriques.md)
 - Pistes de simplification cross-source : [`flux-globaux.md`](../../architecture/flux-globaux.md) §7
 - Snapshot baseline : `snapshots/phase0_baseline_2026-05-21/`

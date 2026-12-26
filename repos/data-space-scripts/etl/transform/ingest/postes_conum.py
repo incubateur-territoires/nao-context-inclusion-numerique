@@ -909,5 +909,3 @@ def main(data):
         logging.info("Table %s transformée : %s lignes.", table_name, len(table_data))
 
     return tables
-
-

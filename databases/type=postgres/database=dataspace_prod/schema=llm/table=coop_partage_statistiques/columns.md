@@ -15,7 +15,7 @@ Autorisation donnee par un mediateur a un coordinateur de voir ses statistiques 
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 153 |
+| **Row Count** | 175 |
 
 ## Columns (4)
 

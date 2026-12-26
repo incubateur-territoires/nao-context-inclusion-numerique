@@ -12,9 +12,9 @@ Ce guide explique comment déployer la stack Airflow/ETL + PostgREST en environn
 - [Installation Pas à Pas](#installation-pas-à-pas)
 - [Services](#services)
 - [Commandes Utiles](#commandes-utiles)
-- [PostgREST - API REST](#postgrest---api-rest)
+- [PostgREST - API REST](#postgrest-api-rest)
 - [Connexion à PostgreSQL](#connexion-à-postgresql)
-- [Flyway - Migrations de la Base de Données](#flyway---migrations-de-la-base-de-données)
+- [Flyway - Migrations de la Base de Données](#flyway-migrations-de-la-base-de-données)
   - [Créer une nouvelle migration](#créer-une-nouvelle-migration)
   - [Commandes Flyway](#commandes-flyway)
   - [Résolution de problèmes Flyway](#résolution-de-problèmes-flyway)
@@ -50,7 +50,6 @@ Environnements disponibles :
 
 - **Apache Airflow**: 3.1.6
 - **PostgREST**: 14 (API REST auto-générée)
-- **Metabase**: 0.58.1 (visualisation des données)
 - **PostgreSQL**: 16 (avec PostGIS pour la base de données ETL)
 - **Python**: 3.11
 - **Flyway**: 10 (migrations de base de données)
@@ -76,22 +75,16 @@ Environnements disponibles :
 │                           │                                        │
 │  ┌─────────────┐   ┌──────┴──────┐   ┌────────────────┐          │
 │  │ PostgreSQL  │   │   Flyway    │   │ PostgreSQL     │          │
-│  │ (Airflow +  │   │ (migrations)│──▶│ + PostGIS      │          │
-│  │  Metabase)  │   │  one-shot   │   │ (Data ETL)     │          │
+│  │ (Airflow    │   │ (migrations)│──▶│ + PostGIS      │          │
+│  │  metadata)  │   │  one-shot   │   │ (Data ETL)     │          │
 │  │ :5533       │   └──────┬──────┘   │ :5532          │          │
-│  └──────┬──────┘          │          └───────┬────────┘          │
-│         │                 │ depends_on       │                    │
-│         │                 ▼                  │                    │
-│         │          ┌──────────────┐          │                    │
-│         │          │  PostgREST   │──────────┘                    │
-│         │          │  (API REST)  │  connecté en app_api          │
-│         │          │  :3000       │                               │
-│         │          └──────────────┘                               │
-│         │                                                         │
-│         │          ┌──────────────┐                               │
-│         └─────────▶│  Metabase    │───────────────────────────────│
-│           metadata │  (dataviz)   │  lit schéma dataviz           │
-│                    │  :3001       │                               │
+│  └─────────────┘          │          └───────┬────────┘          │
+│                           │ depends_on       │                    │
+│                           ▼                  │                    │
+│                    ┌──────────────┐          │                    │
+│                    │  PostgREST   │──────────┘                    │
+│                    │  (API REST)  │  connecté en app_api          │
+│                    │  :3000       │                               │
 │                    └──────────────┘                               │
 └───────────────────────────────────────────────────────────────────┘
 ```
@@ -103,8 +96,8 @@ Services de base (toujours démarrés) :
 2. **flyway** attend que postgres-dataspace soit healthy, puis exécute les migrations
 
 Services conditionnels (selon le profile) :
-3. **postgres-airflow** démarre (profiles: airflow, dataviz, all)
-4. **postgrest**, **metabase**, **airflow** attendent flyway puis démarrent selon le profile choisi
+3. **postgres-airflow** démarre (profiles: airflow, all)
+4. **postgrest**, **airflow** attendent flyway puis démarrent selon le profile choisi
 
 ## Installation
 
@@ -122,7 +115,6 @@ La stack complète est lourde (~6 Go RAM). Utilisez les **profiles** pour ne lan
 |---------|----------|-------------|
 | `airflow` | PostgreSQL + Flyway + Airflow | Développer des DAGs **(défaut)** |
 | `api` | PostgreSQL + Flyway + PostgREST | Travailler sur l'API |
-| `dataviz` | PostgreSQL + Flyway + Metabase | Visualisation des données |
 | `all` | Tout | Stack complète |
 
 ```bash
@@ -133,9 +125,6 @@ La stack complète est lourde (~6 Go RAM). Utilisez les **profiles** pour ne lan
 
 # Travailler sur l'API (PostgREST seul)
 ./scripts-dev/setup.sh --profile api
-
-# Visualisation (Metabase seul)
-./scripts-dev/setup.sh --profile dataviz
 
 # Stack complète
 ./scripts-dev/setup.sh --profile all
@@ -224,8 +213,7 @@ Ouvrez http://localhost:8080 et connectez-vous avec :
 |---------|----------|-------------|
 | Airflow UI | http://localhost:8080 | Interface web |
 | PostgREST API | http://localhost:3000 | API REST (Swagger sans auth) |
-| Metabase | http://localhost:3001 | Visualisation des données |
-| PostgreSQL Airflow | localhost:5533 | Metadata Airflow + Metabase |
+| PostgreSQL Airflow | localhost:5533 | Metadata Airflow |
 | PostgreSQL Data | localhost:5532 | Données ETL (avec PostGIS) |
 | Flyway | - | Migrations DB (one-shot au démarrage) |
 
@@ -322,43 +310,6 @@ PostgREST recharge aussi automatiquement le schéma quand une migration exécute
 
 ---
 
-## Metabase - Visualisation des données
-
-Metabase permet de créer des dashboards et visualisations à partir des données du schéma `dataviz`.
-
-### Accès
-
-- **URL** : http://localhost:3001
-
-### Premier lancement
-
-Au premier démarrage, Metabase vous demande de créer un compte administrateur. Utilisez les identifiants de votre choix.
-
-### Connecter Metabase à la base de données
-
-1. Dans Metabase, allez dans **Settings > Admin > Databases > Add database**
-2. Configurez la connexion :
-   - **Database type**: PostgreSQL
-   - **Display name**: DataSpace
-   - **Host**: `postgres-dataspace`
-   - **Port**: `5532`
-   - **Database name**: `dataspace_dev`
-   - **Username**: `dataspace`
-   - **Password**: `dataspace_dev_password`
-3. Cliquez sur **Save**
-
-### Schéma dataviz
-
-Les vues dédiées à Metabase sont dans le schéma `dataviz`. Après avoir connecté la base, vous pouvez créer des questions et dashboards basés sur ces vues.
-
-### Logs Metabase
-
-```bash
-docker compose -f docker-compose.dev.yml logs -f metabase
-```
-
----
-
 ## Connexion à PostgreSQL
 
 ### Base Airflow (metadata)
@@ -382,6 +333,41 @@ Flyway gère automatiquement les migrations de la base `postgres-dataspace` :
 - **Au démarrage** : Flyway s'exécute automatiquement et applique toutes les migrations en attente
 - **Airflow et PostgREST attendent** : Ces services ne démarrent qu'après que Flyway ait terminé avec succès
 - **Idempotent** : Les migrations déjà appliquées sont ignorées
+- **Empreinte** : Flyway calcule une empreinte de chaque fichier appliqué et la
+  recompare à chaque `migrate` — voir la règle ci-dessous
+
+### ⚠️ Une migration appliquée ne se modifie plus
+
+**Jamais, pas même un commentaire.** Flyway stocke l'empreinte de chaque fichier
+dans son historique et la recompare à chaque `migrate`. Modifier un fichier déjà
+appliqué fait échouer `validate` :
+
+```
+ERROR: Validate failed: Migrations have failed validation
+Migration checksum mismatch for migration version 193.20261029
+-> Applied to database : 684513625
+-> Resolved locally    : 703967518
+```
+
+La conséquence dépasse la migration touchée : `validate` précède `migrate`, donc
+**toute migration ultérieure est bloquée** tant que l'écart subsiste — pour tout
+le monde, sur chaque environnement où le fichier d'origine a été appliqué.
+
+Arrivé le 30/10/2026 (#2180) : la correction d'un commentaire périmé dans
+l'en-tête de `V193` a fait échouer `apply_migration_dev` et, par `needs:`, sauté
+`apply_migration_prod` — la migration du jour n'a été appliquée nulle part.
+
+Deux remèdes, dans cet ordre de préférence :
+
+1. **restaurer les octets exacts du fichier** (`git checkout <commit> -- <fichier>`,
+   puis vérifier par `sha256sum` contre la version appliquée). L'empreinte
+   redevient celle de l'historique, aucune intervention en base ;
+2. `flyway repair`, qui réécrit l'empreinte dans l'historique. À lancer sur
+   **chaque** environnement concerné, production comprise — bien plus invasif.
+
+Si un en-tête de migration devient faux avec le temps, **il reste faux**. La
+formulation à jour va dans la migration suivante, dans le document de référence
+concerné et dans le changelog, jamais dans le fichier appliqué.
 
 ### Fichiers de migration
 
@@ -393,9 +379,8 @@ database/migrations/
 ├── V002_20250531__schema_admin.sql       # Création schéma admin
 ├── V003_20250531__schema_reference.sql   # Création schéma reference
 ├── V004_20250531__schema_main.sql        # Création schéma main
-├── V005_20250531__schema_dataviz.sql     # Création schéma dataviz
+├── V005_20250531__schema_dataviz.sql     # Création schéma dataviz (vues Metabase supprimées par V208)
 ├── ...
-├── V038_20251218__dataviz_audit_post_merge.sql
 ├── U001_20250531__schema_import.sql      # Undo migrations (rollback)
 └── ...
 ```
@@ -555,13 +540,12 @@ docker compose -f docker-compose.dev.yml logs airflow | grep -i password
 scripts/
 ├── .env.example              # Template variables d'environnement
 ├── .env                      # Variables d'environnement (créé automatiquement)
-├── docker-compose.dev.yml    # Configuration Docker dev (Airflow, Flyway, PostgREST, Metabase)
+├── docker-compose.dev.yml    # Configuration Docker dev (Airflow, Flyway, PostgREST)
 ├── Dockerfile.airflow        # Image Airflow avec dépendances Python pré-installées
 ├── airflow-variables.dev.json # Variables Airflow pour dev
 ├── scripts-dev/
 │   ├── setup.sh              # Setup complet (à utiliser) - crée aussi le token dev PostgREST
 │   ├── init-databases.sql    # Init PostgreSQL dataspace (bases dev/test/prod, rôle app_api)
-│   ├── init-airflow-db.sql   # Init PostgreSQL airflow (base metabase)
 │   ├── run-flyway.sh         # Exécution manuelle de Flyway
 │   ├── check-env.sh          # Vérification de l'environnement
 │   └── import-variables.sh   # Import des variables Airflow

@@ -17,9 +17,9 @@
 - [main.adresse](#mainadresse) — fait
 - [main.lieu_inclusion](#mainlieu_inclusion) — fait
 - [main.personne](#mainpersonne) — fait
-- [main.personne_affectations_emploi / _lieu](#mainpersonne_affectations_emploi--mainpersonne_affectations_lieu) — fait
+- [main.personne_affectations_emploi / _lieu](#mainpersonne_affectations_emploi-mainpersonne_affectations_lieu) — fait
 - [main.coordination_mediation](#maincoordination_mediation) — fait
-- [main.poste / main.contrat](#mainposte--maincontrat) — fait
+- [main.poste / main.contrat](#mainposte-maincontrat) — fait
 - [main.ac_accompagnements_mensuels](#mainac_accompagnements_mensuels) — fait
 - [DAGs de fusion mensuels (similarities-merge)](#dags-de-fusion-mensuels-similarities-merge) — fait
 

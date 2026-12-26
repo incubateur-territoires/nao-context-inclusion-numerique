@@ -5,7 +5,7 @@ entre les lieux gérés par la coop et les records du fichier national mednum
 (silver ``staging.carto__structures``, reconstruit à chaque run du carto-dag).
 Même famille que ``personne-reconciliation`` (N13).
 
-Deux tâches, idempotentes sur le silver courant :
+Trois tâches, idempotentes sur le silver courant :
 
 1. ``apparier_segments_coop`` : preuve par les segments d'id. Un record
    fusionné « Coop-numérique_<uuid>__France-Services_789 » prouve que CHAQUE
@@ -14,7 +14,13 @@ Deux tâches, idempotentes sur le silver courant :
    retrait futur de la coop des sources mednum : le record redevenu
    « France-Services_789 » restera rattaché au lieu.
 
-2. ``detecter_similarites`` : candidats entre records PUREMENT externes
+2. ``memoriser_segments_externes`` : chaque fiche non coop retient les segments
+   de son identifiant, pour survivre aux recompositions amont sans doublon
+   (SEPT #2218). Lit le registre, pas le silver : une fiche éteinte ou supprimée
+   doit rester retrouvable. Un segment partagé par plusieurs fiches n'est pas
+   retenu.
+
+3. ``detecter_similarites`` : candidats entre records PUREMENT externes
    (sans segment coop) et lieux coop de la même commune, scorés
    nom/adresse/distance (repris de mednum-cli find-duplicates : moyenne des
    composantes disponibles, seuil inter-sources 83). Les candidats partent
@@ -27,6 +33,7 @@ Invariants :
   ``derniere_detection`` cesse d'avancer ;
 - les lignes dont le lieu a disparu (GC, fusion) sont purgées en fin de run.
 """
+
 import datetime
 
 import pendulum
@@ -36,6 +43,7 @@ from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 from airflow.providers.standard.operators.python import PythonOperator
 from airflow.sdk import Param
 
+from etl.load.carto_integration_lieux import SQL_MEMORISER_SEGMENTS_EXTERNES
 from mattermost_notifier import MattermostNotifier
 
 default_args = {
@@ -105,6 +113,7 @@ with DAG(
         ),
     },
 ) as dag:
+
     def _reconcilier_identites_coop(**kwargs):
         """Filet de réconciliation du contrat d'écriture synchrone (SEPT
         #1724) : tout lieu coop actif sans ligne d'identité au registre en
@@ -163,12 +172,14 @@ with DAG(
         if repares:
             logging.warning(
                 "%s lieu(x) coop sans ligne registre réparé(s) — le chemin "
-                "d'écriture synchrone coop a-t-il raté ?", repares,
+                "d'écriture synchrone coop a-t-il raté ?",
+                repares,
             )
         if inreparables:
             logging.warning(
                 "%s lieu(x) coop SANS adresse exploitable (code_insee/cp/commune "
-                "manquant) : non enregistrables, à remonter à la coop.", inreparables,
+                "manquant) : non enregistrables, à remonter à la coop.",
+                inreparables,
             )
 
     reconcilier_identites_coop = PythonOperator(
@@ -225,6 +236,16 @@ with DAG(
             statut = CASE WHEN main.lieu_appariement.statut IN ('valide', 'rejete')
                           THEN main.lieu_appariement.statut
                           ELSE 'auto' END;
+        COMMIT;
+        """,
+    )
+
+    memoriser_segments_externes = SQLExecuteQueryOperator(
+        task_id="memoriser_segments_externes",
+        conn_id="{{ params['db_conn_id'] }}",
+        sql=f"""
+        BEGIN;
+        {SQL_MEMORISER_SEGMENTS_EXTERNES}
         COMMIT;
         """,
     )
@@ -365,16 +386,48 @@ with DAG(
         for methode, statut, paires, lieux, nouvelles in totaux:
             logging.info(
                 "lieu_appariement %s/%s : %s paires (%s lieux), %s nouvelles aujourd'hui",
-                methode, statut, paires, lieux, nouvelles,
+                methode,
+                statut,
+                paires,
+                lieux,
+                nouvelles,
             )
         (file_revue,) = hook.get_first(
             "SELECT count(*) FROM dataviz.lieu_appariements_a_valider"
         )
         logging.info("File de revue humaine : %s candidats à valider", file_revue)
+        # Effet réel de la mémoire sur le registre (SEPT #1855) : une paire est
+        # APPLIQUÉE quand le lieu apparié porte l'id du record. Le carto-dag le
+        # fait à l'ingestion (étapes 0c et 1c de integration_lieux) ; on compte
+        # ici ce qui en résulte, sans quoi la mémoire reste un chiffre mort.
+        appliquees, autre_identite = hook.get_first(
+            """
+            SELECT count(*) FILTER (
+                       WHERE l.structure_cartographie_nationale_id = a.carto_record_id),
+                   count(*) FILTER (
+                       WHERE l.structure_cartographie_nationale_id IS DISTINCT FROM
+                             a.carto_record_id)
+            FROM main.lieu_appariement a
+            JOIN main.lieu_inclusion l ON l.id = a.lieu_id AND l.deleted_at IS NULL
+            WHERE a.statut IN ('auto', 'valide')
+            """
+        )
+        logging.info(
+            "Appariements portés par le registre : %s appliqués, %s dont le lieu"
+            " garde une autre identité publique",
+            appliquees,
+            autre_identite,
+        )
 
     bilan_appariement = PythonOperator(
         task_id="bilan_appariement",
         python_callable=_bilan_appariement,
     )
 
-    reconcilier_identites_coop >> apparier_segments_coop >> detecter_similarites >> bilan_appariement
+    (
+        reconcilier_identites_coop
+        >> apparier_segments_coop
+        >> memoriser_segments_externes
+        >> detecter_similarites
+        >> bilan_appariement
+    )

@@ -66,11 +66,11 @@ avoir) une réponse moins coûteuse que le SCD2 :
 |--------|---------------|-----------------|
 | **Audit** | "Qui a modifié ce champ, quand, ancienne valeur ?" | `main.audit_trail` (V124) — en place |
 | **Reproductibilité** | "Que disait la source coop en mars ?" / "rejouer à date" | Couche `source` append-only (fiche 01) |
-| **Analyse temporelle** | "Évolution des structures actives par département par mois ?" | **Snapshots périodiques** dans `dataviz` (voir ci-dessous) |
+| **Analyse temporelle** | "Évolution des structures actives par département par mois ?" | **Snapshots périodiques** dans une couche de restitution analytique (voir ci-dessous) |
 
 Pourquoi pas SCD2 sur `main` :
 
-1. **Intrusif pour tous les consommateurs** : MIN, les vues `api` (PostgREST) et `dataviz`
+1. **Intrusif pour tous les consommateurs** : MIN et les vues `api` (PostgREST)
    devraient être refondus pour filtrer `is_current` et gérer la clé composite. Le coût de
    refonte dépasse largement la valeur, pour des questions déjà couvertes par ailleurs.
 2. **La décision audit_trail est prise** (V124) et cohérente : `main` reste "état courant",
@@ -80,16 +80,16 @@ Pourquoi pas SCD2 sur `main` :
 
 ### La réponse au besoin analytique : snapshots périodiques
 
-Si le besoin "évolution dans le temps" se confirme côté dataviz :
+Si le besoin "évolution dans le temps" se confirme (schéma de restitution à définir, les vues Metabase de `dataviz` ayant été supprimées en décembre 2026, V208) :
 
 ```sql
-CREATE TABLE dataviz.snapshot_structure (
+CREATE TABLE <schema_restitution>.snapshot_structure (
     snapshot_date date NOT NULL,
     -- colonnes de main.structure (ou le sous-ensemble utile à l'analyse)
     ...
 );
 -- Tâche Airflow mensuelle (ou hebdo) :
-INSERT INTO dataviz.snapshot_structure
+INSERT INTO <schema_restitution>.snapshot_structure
 SELECT current_date, s.* FROM main.structure s;
 ```
 
@@ -97,7 +97,7 @@ SELECT current_date, s.* FROM main.structure s;
   5 % de sa complexité : aucune modification de `main` ni des consommateurs.
 - Granularité temporelle limitée à la fréquence du snapshot — suffisant pour des
   indicateurs mensuels, pas pour du "à la seconde" (qui relève de l'audit_trail).
-- Metabase requête ces tables directement.
+- L'outil de restitution retenu requête ces tables directement.
 
 ### Si le besoin SCD2 devient réel : dbt snapshots
 
@@ -113,7 +113,7 @@ SELECT * FROM {{ ref('structures') }}
 {% endsnapshot %}
 ```
 
-Le SCD2 vivrait alors dans un schéma `history` dédié, consommé par `dataviz` uniquement —
+Le SCD2 vivrait alors dans un schéma `history` dédié, consommé par la seule couche de restitution analytique —
 `main` et ses consommateurs restent intacts. C'est la voie d'évolution recommandée si les
 snapshots périodiques montrent leurs limites.
 

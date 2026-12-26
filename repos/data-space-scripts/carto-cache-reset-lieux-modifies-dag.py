@@ -7,8 +7,10 @@ Toutes les 10 min : s'il existe un lieu de main.lieu_inclusion modifié
 Pas d'appel d'Airflow par MIN : la base est le seul point de rencontre.
 
 Garde-fous contre les resets rapprochés :
-- watermark partagé (etl/core/carto_cache.py) : un reset fait par coop-dag ou
-  carto-dag-import couvre les éditions antérieures, pas de doublon ;
+- watermark partagé (etl/core/carto_cache.py) : un reset fait par
+  carto-dag-import ou aidants-connect-dag couvre les éditions antérieures, pas
+  de doublon (le DAG coop ne déclenche plus de reset depuis #2102 : la
+  vérification qui l'a remplacé n'écrit rien) ;
 - pas de déclenchement si un run `carto-cache-reset` est déjà en file / en
   cours, ni moins de INTERVALLE_MINIMUM après le dernier reset (les éditions
   restent au-delà du watermark : rattrapées au tick suivant) ;
@@ -125,8 +127,8 @@ with DAG(
     tags=["carto", "cache", "downstream"],
 ) as dag:
     # Invalidation du cache de la cartographie nationale : uniquement quand
-    # l'exécution cible la base de production (même garde que coop-dag /
-    # carto-dag-import) — placée en tête, aucune requête hors prod.
+    # l'exécution cible la base de production (même garde que carto-dag-import
+    # et aidants-connect-dag) — placée en tête, aucune requête hors prod.
     check_prod_for_carto_cache_reset = ShortCircuitOperator(
         task_id="check_prod_for_carto_cache_reset",
         python_callable=lambda **ctx: ctx["params"]["db_conn_id"] == "sonum-prod-db",

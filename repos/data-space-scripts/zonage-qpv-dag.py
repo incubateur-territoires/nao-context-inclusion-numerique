@@ -256,10 +256,7 @@ with DAG(
                     cursor,
                     "INSERT INTO staging.qpv__zonage "
                     "(run_id, geom_wkt, code, libelle, code_insee, type, source_file) VALUES %s",
-                    [
-                        [run_id] + [r[c] for c in QPV_ZONAGE_COLS]
-                        for r in rows
-                    ],
+                    [[run_id] + [r[c] for c in QPV_ZONAGE_COLS] for r in rows],
                     page_size=500,
                 )
             conn.commit()
@@ -290,7 +287,10 @@ with DAG(
                     (run_id,),
                 )
                 records = [
-                    {c: (v if v is not None else "") for c, v in zip(QPV_ZONAGE_COLS, row)}
+                    {
+                        c: (v if v is not None else "")
+                        for c, v in zip(QPV_ZONAGE_COLS, row)
+                    }
                     for row in cursor.fetchall()
                 ]
         finally:

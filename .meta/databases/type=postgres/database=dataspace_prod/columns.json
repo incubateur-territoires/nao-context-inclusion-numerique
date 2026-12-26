@@ -306,104 +306,6 @@
       ]
     },
     "llm": {
-      "activites_coop": [
-        {
-          "name": "coop_id",
-          "type": "uuid"
-        },
-        {
-          "name": "lieu_id",
-          "type": "int32"
-        },
-        {
-          "name": "personne_id",
-          "type": "int32"
-        },
-        {
-          "name": "type",
-          "type": "string"
-        },
-        {
-          "name": "date",
-          "type": "date"
-        },
-        {
-          "name": "duree",
-          "type": "int32"
-        },
-        {
-          "name": "lieu_code_insee",
-          "type": "string"
-        },
-        {
-          "name": "type_lieu",
-          "type": "string"
-        },
-        {
-          "name": "autonomie",
-          "type": "string"
-        },
-        {
-          "name": "structure_de_redirection",
-          "type": "string"
-        },
-        {
-          "name": "oriente_vers_structure",
-          "type": "boolean"
-        },
-        {
-          "name": "degre_de_finalisation_demarche",
-          "type": "string(50)"
-        },
-        {
-          "name": "titre_atelier",
-          "type": "string"
-        },
-        {
-          "name": "niveau_atelier",
-          "type": "string"
-        },
-        {
-          "name": "accompagnements",
-          "type": "int32"
-        },
-        {
-          "name": "thematiques",
-          "type": "array<string>"
-        },
-        {
-          "name": "materiels",
-          "type": "array<string>"
-        },
-        {
-          "name": "thematiques_demarche_administrative",
-          "type": "array<string>"
-        },
-        {
-          "name": "created_at",
-          "type": "timestamp(3)"
-        },
-        {
-          "name": "updated_at",
-          "type": "timestamp(3)"
-        },
-        {
-          "name": "periode",
-          "type": "date"
-        },
-        {
-          "name": "created_at_coop",
-          "type": "timestamp(3)"
-        },
-        {
-          "name": "updated_at_coop",
-          "type": "timestamp(3)"
-        },
-        {
-          "name": "beneficiaires",
-          "type": "jsonb"
-        }
-      ],
       "adresse": [
         {
           "name": "id",
@@ -712,10 +614,6 @@
         {
           "name": "v1_cra_id",
           "type": "string"
-        },
-        {
-          "name": "v1_cra_id_pg",
-          "type": "int32"
         },
         {
           "name": "v1_permanence_id",
@@ -1205,7 +1103,7 @@
         },
         {
           "name": "site_web",
-          "type": "string"
+          "type": "array<string>"
         },
         {
           "name": "telephone",
@@ -1742,10 +1640,6 @@
           "type": "string"
         },
         {
-          "name": "structure_employeuse_renseignee",
-          "type": "timestamp(3)"
-        },
-        {
           "name": "lieux_activite_renseignes",
           "type": "timestamp(3)"
         },
@@ -2073,10 +1967,6 @@
         },
         {
           "name": "gouvernance_departement_code",
-          "type": "string"
-        },
-        {
-          "name": "type",
           "type": "string"
         },
         {

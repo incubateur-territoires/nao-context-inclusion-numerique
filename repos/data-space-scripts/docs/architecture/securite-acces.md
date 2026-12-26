@@ -41,15 +41,17 @@ Les pratiques de référence :
 Une page, versionnée dans ce dossier, qui fait foi. Toute migration contenant un GRANT s'y
 réfère ; tout écart est un bug.
 
-| Rôle | source | staging | main | api | dataviz | min | Justification |
-|------|--------|---------|------|-----|---------|-----|---------------|
-| `etl_extract` | INSERT | — | — | — | — | — | N'écrit que le brut, ne peut pas le modifier (append-only) |
-| `etl_transform` | SELECT | ALL | — | — | — | — | Travaille en staging, ne touche pas gold |
-| `etl_load` | — | SELECT | INSERT/UPDATE | — | — | — | Seul écrivain de `main` ; pas de DELETE (soft delete) |
-| `min_scalingo` | — | SELECT `staging.rejets`¹ | SELECT + écritures ciblées (+ INSERT `audit_trail` seul) | — | — | ALL | L'appli MIN |
-| `postgrest_*` | — | — | — | SELECT (par vue) | — | — | Lecture seule, jamais les tables sous-jacentes |
-| `metabase_reader` | — | — | — | — | SELECT | — | Dashboards |
-| `dev_readonly` | SELECT | SELECT | SELECT | SELECT | SELECT | — | Debugging humain sans risque |
+| Rôle | source | staging | main | api | min | Justification |
+|------|--------|---------|------|-----|-----|---------------|
+| `etl_extract` | INSERT | — | — | — | — | N'écrit que le brut, ne peut pas le modifier (append-only) |
+| `etl_transform` | SELECT | ALL | — | — | — | Travaille en staging, ne touche pas gold |
+| `etl_load` | — | SELECT | INSERT/UPDATE | — | — | Seul écrivain de `main` ; pas de DELETE (soft delete) |
+| `min_scalingo` | — | SELECT `staging.rejets`¹ | SELECT + écritures ciblées (+ INSERT `audit_trail` seul) | — | ALL | L'appli MIN |
+| `postgrest_*` | — | — | — | SELECT (par vue) | — | Lecture seule, jamais les tables sous-jacentes |
+| `dev_readonly` | SELECT | SELECT | SELECT | SELECT | — | Debugging humain sans risque |
+
+Metabase et ses vues `dataviz` ont été supprimés en décembre 2026 (V208, #2053) : plus de
+rôle de lecture « dashboards » (le schéma ne garde que `dataviz.lieu_appariements_a_valider`).
 
 ¹ Exception justifiée : la vue de quarantaine exposée dans MIN (fiche 03) — accès en
 lecture à `staging.rejets` uniquement, pas au reste de staging (et écriture d'un statut de
@@ -126,7 +128,7 @@ policy) — le documenter dans la matrice et le dictionnaire.
 
 1. Écrire la matrice d'accès par rétro-ingénierie des GRANT existants — l'exercice révélera
    les incohérences accumulées (rôles trop larges, droits orphelins).
-2. `ALTER DEFAULT PRIVILEGES` sur `api` et `dataviz` + test de conformité des grants en CI.
+2. `ALTER DEFAULT PRIVILEGES` sur `api` + test de conformité des grants en CI.
 3. Scinder le rôle pipeline en `etl_extract` / `etl_transform` / `etl_load` (peut se faire
    progressivement).
 4. Étudier la policy RLS sur la visibilité des personnes (défense en profondeur contre la

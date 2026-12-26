@@ -6,6 +6,17 @@
 >
 > **Doc complémentaire** : `docs/archive/enrichissement-adresse.md` est en MR (branche `fix/precedence-adresse-sirene-ban`) et couvre le pipeline d'enrichissement adresse SIRENE+BAN. À croiser quand mergée.
 
+> ### ⚠️ Périmé sur le pipeline (note du 2026-10-27)
+>
+> Les sections « Vue d'ensemble » et « Architecture du pipeline » ci-dessous décrivent l'ancienne chaîne : clone de `mednum-cli`, `npm run transformer.*`, fusion, déduplication par département. **Ce n'est plus ce que fait le DAG.** Depuis la refonte, il consomme directement le fichier national **déjà dédupliqué** que `mednum-cli` publie sur data.gouv, et le matérialise dans `staging.carto__structures`.
+>
+> Deux changements depuis :
+>
+> - **#2167 (27/10/2026)** — la source est le fichier **hors Coop et hors MIN** (ressource `f07d10de-8ea0-4559-9ead-ef502a6e0ecd`, 12 790 records) et non plus le fichier complet (`b5e5a1e1…`, 18 766). Les lieux de la Coop n'ont plus à faire un aller-retour par mednum : le registre les détient déjà, et leur double écriture les tient à jour. Leur état est protégé par `GARDE_LIGNE_EXTERNE` — un lieu coop absent du fichier n'est ni éteint ni déréférencé.
+> - **#1855 (26/10/2026)** — le rapprochement d'un record avec le registre passe par quatre voies dans l'ordre : identifiant carto, identifiant coop, **mémoire d'appariement par segment** (`main.lieu_appariement`), puis création. Sans la troisième, la bascule ci-dessus créerait 1 754 doublons par run.
+>
+> La description à jour du cycle de vie vit dans [`regles/cycle-de-vie-lieux-personnes.md`](../regles/cycle-de-vie-lieux-personnes.md) § 2.3 et 2.4 ; l'analyse qui a produit ces décisions dans [`chantiers/2108-flux-national-lieux/analyse-mednum-cli.md`](../../chantiers/2108-flux-national-lieux/analyse-mednum-cli.md). **La réécriture complète de ce document reste à faire.**
+
 ## Vue d'ensemble
 
 Le DAG `carto-dag-import` ingère les données de la **cartographie nationale de la médiation numérique**, agrégées par l'outil [`mednum-cli`](https://github.com/anct-cartographie-nationale/mednum-cli) (Node.js) à partir de multiples sources tierces (Hinaura, Fredo, Paca, Paris, etc.). Le DAG clone mednum-cli, lance ses transformers, fusionne et déduplique, enrichit (SIRENE + BAN), puis charge dans `import.carto` et bascule dans `main.structure` / `main.adresse`. Déclenche en fin la réconciliation des structures.
@@ -106,7 +117,7 @@ Trigger `TriggerDagRunOperator` → `structures-similarities-merge` (avec `reset
 
 ### Schéma cible — `main.structure`
 
-Schéma commun aux 4 sources. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible--mainstructure).
+Schéma commun aux 4 sources. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible-mainstructure).
 
 Migrations spécifiques carto :
 - V060 (FK `import.carto.structure_id` ON DELETE SET NULL — fix `a55c871`, traçabilité)
@@ -197,4 +208,4 @@ Migrations spécifiques carto :
 | `ff3d1c6` | 13/04 | `UniqueViolation` sur `structure_ukey` depuis CTE multi-branche (snapshot partagé). Réécriture en requêtes séquentielles dans transaction `BEGIN/COMMIT` avec table temp `_match` matérialisée |
 | `a55c871` | 13/04 | V060 `import.carto.structure_id` (FK ON DELETE SET NULL) — traçabilité des rejets, diagnostic via `rapport_carto_integration.py`. Q7 ouverte sur l'orphelinage temporaire après merge aval |
 
-Liste exhaustive : [`../CHANGELOG.md`](../../../CHANGELOG.md).
+Liste exhaustive : [`../CHANGELOG.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/CHANGELOG.md).

@@ -1,6 +1,10 @@
 # Enrichissement SIRENE + BAN — pipeline transverse
 
 > Doc transverse à 3 sources : Coop, schema-idPoste, Aidants Connect.
+>
+> ⚠️ **Coop : historique.** L'import des structures coop (et donc leur enrichissement) a
+> été retiré en V159, et `coop-dag.py` est supprimé depuis #2102 (15/10/2026). Les
+> pointeurs `coop-dag.py:NNN` ci-dessous renvoient à du code qui n'existe plus.
 > Carto a son propre flow d'enrichissement via mednum-cli + batch (cf [`cartographie-nationale.md`](cartographie-nationale.md)).
 > Pour la précédence adresse SIRENE/BAN et la sémantique source, voir `ENRICHISSEMENT_ADRESSE.md` (MR en cours sur `fix/precedence-adresse-sirene-ban`).
 
@@ -20,12 +24,12 @@ Cartographie nationale traverse le même enrichissement via `_process_carto_data
 ### Initialisation et méthode
 
 ```python
-sirene = SireneBatch(api_key='<SIRENE_API_KEY>')
+sirene = SireneBatch(api_key="<SIRENE_API_KEY>")
 df_enrichi = sirene.enrichir_dataframe(
     df,
-    colonne_id='id',
-    colonne_siret='siret',
-    batch_size=1000  # défaut SIRENE_BATCH_SIZE
+    colonne_id="id",
+    colonne_siret="siret",
+    batch_size=1000,  # défaut SIRENE_BATCH_SIZE
 )
 ```
 
@@ -54,10 +58,10 @@ df_enrichi = sirene.enrichir_dataframe(
 geocodeur = GeocodeurBatch()  # pas de clé API
 df_geocode = geocodeur.geocoder_dataframe(
     df,
-    colonne_id='id',
-    colonne_adresse='adresse',
-    colonne_code_postal='cp',     # optionnel
-    colonne_code_insee='insee',   # optionnel — applique filtre géographique
+    colonne_id="id",
+    colonne_adresse="adresse",
+    colonne_code_postal="cp",  # optionnel
+    colonne_code_insee="insee",  # optionnel — applique filtre géographique
     batch_size=10000,
 )
 ```

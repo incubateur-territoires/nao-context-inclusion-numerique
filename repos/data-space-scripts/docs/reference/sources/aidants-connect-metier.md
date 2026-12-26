@@ -5,65 +5,52 @@
 
 ## En quelques mots
 
-**Aidants Connect** est un dispositif national ANCT/Numérique de labellisation et d'accompagnement des aidants. Ces aidants sont des personnes qui accompagnent les usagers dans leurs démarches numériques administratives. Le dataspace en ramène deux entités principales : les structures habilitées (lieux où exercent les aidants) et les aidants labellisés (les accompagnatrices et accompagnateurs). Les affectations établissent le lien entre aidant et structure, avec un état actif ou inactif.
+**Aidants Connect** est le dispositif national qui habilite des aidants à accompagner les usagers dans leurs démarches administratives en ligne. L'entrepôt en reprend chaque jour les **structures habilitées**, les **aidants**, le lien entre les deux, et le nombre d'accompagnements réalisés chaque mois.
+
+Aidants Connect ne crée jamais de lieu d'inclusion : une structure Aidants Connect est un **employeur**, pas un lieu affiché sur la carte. Un aidant n'apparaît sur la carte que s'il a aussi un compte Coop (voir le [guide support](../regles/cycle-de-vie-lieux-personnes-support.md)).
 
 ## Quelles données ramenées ?
 
-Le dataspace importe trois types de données depuis Aidants Connect :
-
-- **Organisations habilitées** — structures où les aidants exercent, avec identifiants (UUID), adresses et statut d'activité.
-- **Aidants labellisés** — personnes accompagnatrices, avec identifiants, domaines de formation et nombre d'accompagnements réalisés.
-- **Affectations** — liens aidant ↔ structure, marqués actif/inactif pour refléter les changements de statut.
+- **Structures habilitées** : identifiant, SIRET, adresse, statut d'activité, nombre de mandats.
+- **Aidants** : nom, prénom, profession, formation, rôle de référent, nombre d'accompagnements.
+- **Liens aidant ↔ structure** : actifs ou inactifs.
+- **Accompagnements mensuels** : nombre d'accompagnements par aidant et par mois, consolidé au fil des imports.
 
 ## D'où viennent les données ?
 
-L'API publique d'Aidants Connect (aidantsconnect.beta.gouv.fr) alimente le dataspace.
+L'API d'Aidants Connect (aidantsconnect.beta.gouv.fr) est interrogée chaque jour à 5 h, via la chaîne de validation automatisée. Les structures et les aidants sont téléchargés en entier ; seuls les aidants modifiés depuis le dernier import sont ensuite mis à jour dans l'entrepôt.
 
-- **Organisations** : import complet quotidien (toutes les structures).
-- **Aidants** : import incrémental quotidien à 5h du matin. Seules les modifications depuis le dernier import sont rapatriées, sauf au premier run (full fetch).
-- **Mécanisme** : chaîne de validation automatisée, avec relances automatiques en cas d'échec et notifications sur Mattermost.
-
-Les données remontées sont enrichies avec les référentiels français (SIRENE pour statuts administratifs, BAN pour adresses exactes et géolocalisation) avant insertion en base.
+Les structures sont complétées avec la base SIRENE (données administratives) et la Base Adresse Nationale (adresse exacte).
 
 ## Règles métier importantes
 
-Quatre règles structurent comment les données Aidants Connect sont traitées :
+### Un aidant désactivé garde sa fiche
 
-### Désactivation par affectation (depuis février 2026)
+Quand un aidant est désactivé dans Aidants Connect, seul son lien avec la structure devient inactif : la fiche de la personne n'est pas marquée comme supprimée. Elle peut en effet exercer aussi par ailleurs, dans la Coop ou comme conseiller numérique.
 
-Quand un aidant est **désactivé côté Aidants Connect**, ce n'est pas la personne globale qu'on marque comme inactive. À la place, **on désactive uniquement l'affectation** (le lien aidant ↔ structure).
+Une structure désactivée, elle, est marquée comme supprimée dans l'entrepôt.
 
-**Pourquoi** : un aidant peut exercer dans plusieurs systèmes à la fois (Coop, CoNum, etc.). Si on le supprimait complètement, il disparaîtrait partout. En désactivant seulement l'affectation, il reste actif dans les autres structures où il travaille réellement.
+### Une structure n'est créée que si elle sert
 
-### Label "France Services"
+Une structure encore inconnue de l'entrepôt n'y entre pas si elle n'a ni mandat ni aidant rattaché. Cela évite d'accumuler des fiches vides. Une structure sans nom n'est jamais reprise.
 
-Si une structure est labellisée **France Services** côté Aidants Connect, on ajoute ce marqueur. **Important** : on ajoute le label, on ne remplace pas les autres labels existants (une structure peut en avoir plusieurs).
+### Le code postal localise la structure
 
-### Filtrage géographique pour éviter les homonymes (fix avril 2026)
+Le code commune fourni par l'API n'est pas fiable : il contient des valeurs par défaut et des incohérences avec la ville. L'adresse est donc recherchée dans la Base Adresse Nationale à l'aide du **code postal**, remis au format à 5 chiffres, ce qui évite de confondre deux communes homonymes.
 
-L'API Aidants Connect fournit rarement le **code INSEE** (code officiel de la commune). Sans ce code, le système de géocodage français BAN peut associer la structure à une commune homonyme située dans un autre département. **Volume mesuré avant correction : environ 1 000 structures déportées dans le mauvais département.**
+### Le label France Services n'est pas repris sur la structure
 
-**Depuis avril 2026** : avant d'appeler le géocodeur BAN, le système **dérive le code INSEE** à partir du code postal et du nom de commune (via des référentiels administratifs). Le géocodeur peut alors utiliser ce filtre géographique pour trouver la bonne adresse.
-
-### Structures sans nom ignorées
-
-Les structures sans nom ne sont pas insérées en base.
-
-## Évolutions récentes (avril 2026)
-
-- **Filtrage géographique BAN** (29 avril, `2474f9c`) — ~1 000 structures avaient été géocodées dans le mauvais département (le géocodeur matchait une commune homonyme quand le code INSEE manquait). Voir règle "Filtrage géographique pour éviter les homonymes" plus haut pour le mécanisme appliqué depuis.
+L'information est présente dans l'API, mais elle décrit un lieu et n'est plus enregistrée sur la structure employeuse. Le label d'un lieu vient du fichier national de la cartographie.
 
 ## Questions ouvertes côté métier
 
-Avant de finaliser certaines intégrations, quelques points nécessitent clarification :
+- **Périmètre de l'API** (Q10) : renvoie-t-elle toutes les structures, désactivées comprises, ou seulement les structures actives ?
+- **Code commune peu fiable** (Q12) : est-ce à corriger côté Aidants Connect ?
+- **Date de désactivation d'une structure** (Q13) : faut-il garder la date fournie par l'API, ou la date à laquelle l'entrepôt a reçu l'information ?
 
-- **Périmètre de l'API** (`/fne_organisations/`) — retourne-t-elle **toutes** les structures (labellisées, en cours, désactivées) ou uniquement les actives ? Faut-il filtrer côté ETL ?
-- **Cohérence du filtre incrémental** — quand on demande les aidants modifiés depuis une date, l'API remonte-t-elle aussi les structures liées modifiées dans la même fenêtre de temps, ou faut-il deux imports séparés ?
-- **Code INSEE absent dans l'API** — est-ce une lacune systématique chez certaines structures (à corriger côté Aidants Connect) ou un cas métier normal (structures sans adresse stable) ?
-- **Sémantique de `deleted_at`** — quand un aidant est désactivé, on utilise l'horodatage API. Préférable d'utiliser l'horodatage du dataspace (quand on reçoit la désactivation) pour distinguer "désactivé côté API à date X" vs "désactivé en base à date Y" ?
+Contexte complet : [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md).
 
 ## Pour aller plus loin
 
-- **Documentation technique détaillée** : [`aidants-connect.md`](aidants-connect.md)
-- **Évolutions fonctionnelles du dataspace** : [`../CHANGELOG-metier.md`](../../../CHANGELOG-metier.md)
-- **Questions transverses** : [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) (Q10-Q13)
+- **Documentation technique** : [`aidants-connect.md`](aidants-connect.md)
+- **Historique fonctionnel** : [`CHANGELOG-metier.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/CHANGELOG-metier.md)

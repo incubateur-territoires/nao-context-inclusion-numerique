@@ -15,7 +15,7 @@ Profil coordinateur d'un compte Coop (user_id -> llm.coop_users). Equipe : llm.c
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 505 |
+| **Row Count** | 552 |
 
 ## Columns (6)
 

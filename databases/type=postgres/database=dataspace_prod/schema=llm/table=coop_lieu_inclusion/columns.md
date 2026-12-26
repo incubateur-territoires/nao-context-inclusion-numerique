@@ -15,7 +15,7 @@ Lieux d'activite cote Coop. Entite canonique de l'entrepot : llm.lieu_inclusion.
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 12,802 |
+| **Row Count** | 13,011 |
 
 ## Columns (43)
 
@@ -35,7 +35,7 @@ Lieux d'activite cote Coop. Entite canonique de l'entrepot : llm.lieu_inclusion.
 - siret (string)
 - rna (string)
 - visible_pour_cartographie_nationale (boolean)
-- site_web (string)
+- site_web (array<string>)
 - telephone (string)
 - fiche_acces_libre (string)
 - horaires (string)

@@ -4,7 +4,7 @@
 > compteurs de non-régression utilisés pour valider chaque étape.
 >
 > **Articulation** :
-> - [`refonte-structure-modelisation.md`](refonte-structure-modelisation.md) — cadrage de la refonte (pourquoi, modèle cible, questions ouvertes)
+> - `refonte-structure-modelisation.md` — cadrage de la refonte (pourquoi, modèle cible, questions ouvertes)
 > - [`refonte-structure-plan.md`](refonte-structure-plan.md) — plan d'exécution phase par phase (utilise ce doc-ci pour les invariants attendus)
 > - [`flux-globaux.md`](../../architecture/flux-globaux.md) §7 — pistes de simplification cross-source
 

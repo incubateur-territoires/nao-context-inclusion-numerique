@@ -15,7 +15,7 @@ Gouvernance departementale de l'inclusion numerique (application MIN) : une lign
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 106 |
+| **Row Count** | 105 |
 
 ## Columns (4)
 

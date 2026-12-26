@@ -35,7 +35,10 @@ Le champ `contact` de `main.personne` stocke les informations de contact
 Chaque source ecrit uniquement dans sa propre cle top-level. Le merge est un
 simple `||` sur JSONB, ce qui preserve les cles des autres sources.
 
-### `coop-dag.py` (import utilisateurs coop)
+### `coop-dag.py` (import utilisateurs coop) — historique
+
+> Supprimé (l'import des personnes coop s'est arrêté avec #1707, le DAG avec #2102,
+> 15/10/2026). `contact->'coop'` n'a plus d'écrivain depuis V164 : copie gelée.
 
 ```sql
 contact = COALESCE(p.contact, '{}'::jsonb) || COALESCE(s.contact, '{}'::jsonb)
@@ -61,21 +64,9 @@ Le winner l'emporte pour chaque source. Le loser est supprime.
 
 ## Lecture dans les vues
 
-### Emails (dataviz.personne, dataviz.poste)
+### Emails et téléphone (dataviz.personne, dataviz.poste)
 
-```sql
-concat_ws(', ',
-    contact -> 'coop' ->> 'email',
-    contact -> 'idposte' ->> 'mail_pro',
-    contact -> 'idposte' ->> 'mail_perso'
-) AS emails
-```
-
-### Telephone (dataviz.personne)
-
-```sql
-contact -> 'coop' ->> 'telephone' AS "Téléphone"
-```
+Vues supprimées par V208 (#2053), avec Metabase.
 
 ### Recherche par email (api.get_mediateur — fonction supprimée en V157, extrait historique)
 
@@ -89,8 +80,8 @@ WHERE p.contact -> 'coop' ->> 'email' = email
 
 La migration `V046_20260224__contact_personne_par_source.sql` met a jour :
 - `api.get_mediateur()` : recherche par email sur toutes les sources
-- `dataviz.personne` : emails et telephone depuis les nouvelles cles
-- `dataviz.poste` : emails personne (contact structure inchange)
+- `dataviz.personne` : emails et telephone depuis les nouvelles cles (vue supprimee en V208)
+- `dataviz.poste` : emails personne, contact structure inchange (vue supprimee en V208)
 - `api.carto` : email/telephone mediateur depuis `coop`
 
 La migration des donnees se fait par re-importation des CSV sources

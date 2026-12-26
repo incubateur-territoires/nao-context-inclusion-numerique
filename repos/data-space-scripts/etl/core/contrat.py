@@ -79,9 +79,7 @@ def _type_ok(valeur: object, attendu: type) -> bool:
     return isinstance(valeur, attendu)
 
 
-def valider_enregistrements(
-    records: list[dict], champs: list[Champ]
-) -> list[Anomalie]:
+def valider_enregistrements(records: list[dict], champs: list[Champ]) -> list[Anomalie]:
     """Valide des enregistrements bruts contre les champs du contrat.
 
     Retourne les anomalies agrégées par champ (1 anomalie = 1 champ touché,

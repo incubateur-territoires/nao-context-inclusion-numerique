@@ -48,17 +48,21 @@ for _, row in data.iterrows():
     if not adresse_id:
         continue
     seen_tp_ids.add(tp_id)
-    update_rows.append((
-        tp_id,
-        adresse_id,
-        _fmt_structure(row.get("etat_administratif"), "etat_administratif"),
-        _fmt_structure(row.get("code_activite_principale"), "code_activite_principale"),
-        _fmt_structure(row.get("categorie_juridique"), "categorie_juridique"),
-        _fmt_structure(row.get("denomination_sirene"), "denomination_sirene"),
-        _fmt_structure(row.get("siret"), "siret"),
-        row.get("nom"),
-        adresse_id,
-    ))
+    update_rows.append(
+        (
+            tp_id,
+            adresse_id,
+            _fmt_structure(row.get("etat_administratif"), "etat_administratif"),
+            _fmt_structure(
+                row.get("code_activite_principale"), "code_activite_principale"
+            ),
+            _fmt_structure(row.get("categorie_juridique"), "categorie_juridique"),
+            _fmt_structure(row.get("denomination_sirene"), "denomination_sirene"),
+            _fmt_structure(row.get("siret"), "siret"),
+            row.get("nom"),
+            adresse_id,
+        )
+    )
 ```
 
 ## 4. Cible unique par v-row + garde inter-run

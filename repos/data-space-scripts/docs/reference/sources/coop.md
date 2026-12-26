@@ -1,74 +1,142 @@
-# Coop (`coop-import`)
+# Coop (lecture directe du schéma `coop`, vérification `verification-coherence-lieux-coop`)
 
-> **Statut** : Sections 1 (vue d'ensemble + architecture), 1bis (périmètre API), 2a (structures), 2b (personnes), 2c (affectations) et "Historique des fixes" couvertes. Sections **à compléter** : Section 3 (réconciliation cross-source aval — `structures-similarities-merge`, `personne-similarities-merge`), Section 4 (modèle d'enrichissement Sirene+BAN — voir [`enrichissement-sirene-ban.md`](enrichissement-sirene-ban.md) pour la version transverse), Section 5 (pièges détaillés). Section "activités" non couverte (peu de logique métier — un endpoint, ingest direct).
+> **Statut (15/10/2026, SEPT #2102)** : le dataspace **n'importe plus rien** de la
+> Coop. Le DAG `coop-import` (`coop-dag.py`) est **supprimé**. Toutes les données
+> Coop sont lues en direct dans le schéma `coop` (même cluster Postgres, schéma
+> Prisma de la Coop) ou écrites par l'application Coop elle-même dans `main`
+> (double écriture des lieux, `ensurePersonneMain`). Seule subsiste une
+> **vérification quotidienne en lecture seule** des lieux (ci-dessous). Les
+> sections « Modèle de données » plus bas décrivent l'**ancien pipeline
+> d'import** (code supprimé entre V144 et #2102) : elles sont conservées pour
+> l'historique des règles et des colonnes, pas comme description du
+> fonctionnement actuel.
 >
 > **Questions métier ouvertes** : voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) (Q1-Q5, Q20-Q21).
 
 ## Vue d'ensemble
 
-Coop (CoopNumérique) expose une API REST exposant trois ressources principales : **structures** (lieux d'activité), **utilisateurs** (médiateurs et coordinateurs) et **activités** (événements de médiation). Le DAG `coop-import` fetch structures et utilisateurs, enrichit côté BAN (géolocalisation), puis charge dans le schéma `main` avant de déclencher la réconciliation cross-source.
+La Coop (CoopNumérique) est l'outil des médiateurs. Elle expose une API REST
+(structures, utilisateurs, activités), que le dataspace **n'appelle plus** : il
+lit directement les tables de la Coop.
 
-> **#1805 (V144)** : les **activités ne sont plus répliquées**. `main.activites_coop`
-> est une **vue** sur `coop.activites` (même cluster Postgres, schéma Prisma de la
-> coop) : temps réel, suppressions incluses (`suppression IS NULL`), plus de chemin
-> ETL (`build_activites_endpoint`/`fetch_all_activites`/`transform_activites`/
-> `ingest_activities` supprimés, silver `staging.coop__activites` droppé).
-> Le diagramme ci-dessous ne montre plus que les branches restantes.
+| Donnée | Comment le dataspace la lit | Depuis |
+|---|---|---|
+| Activités | lues en direct dans `coop.activites` (la vue de compatibilité `main.activites_coop` a été supprimée, voir [Lire les activités](#lire-les-activites)) | V144 (#1805), V209 (#2015) |
+| Lieux | `main.lieu_inclusion` (le **registre**) : la Coop y double-écrit chaque modification, dans la même transaction que `coop.lieu_inclusion`, et le lit | V153→V163 (#1724), registre qui fait foi depuis #2102 |
+| Affectations personne ↔ lieu | `main.personne_affectations_lieu` = vue sur `coop.mediateurs_en_activite` | V151 |
+| Coordonnées et visibilité des médiateurs | lues en direct (`coop.users`, `coop.mediateurs`) par `api.carto` | V164/V165 |
+| Personnes, emplois | écrits par l'application Coop (`ensurePersonneMain`, `ensureAffectationEmploiMain`) | août 2026 (#1707) |
+| Nombre de médiateurs d'un lieu | calculé à la lecture par la vue `llm.lieu_inclusion` sur `coop.mediateurs_en_activite` (les deux vues `dataviz` qui le lisaient aussi ont été supprimées par V208) | V185 (#2102), V208 (#2053) |
 
-> **#1724 lot 2 / #1707 (V159, 2026-08-28)** : **plus d'import des structures par
-> API.** La vue d'union `main.lieu_inclusion` (V153) lit `coop.lieu_inclusion` en
-> direct ; le DAG ne maintient plus que l'**identité** des lieux dans
-> `main.lieu_inclusion_registre` par un filet SQL direct sur le schéma `coop`
-> (`etl/load/registre_lieux_coop.py` : INSERT des lieux vivants sans ligne, résolution
-> d'adresse par `main.trouver_ou_creer_adresse_lieu` V155, rafraîchissement sur
-> `modification`). Retirés : `fetch_all_structures`, `transform_structures`,
-> `geocode_new_lieux`, `ingest_structures`, `build_role_index`, le param `freeze`,
-> `source.coop__structures`, `source.coop__activites` (orpheline depuis V144),
-> `staging.coop__structures`, le contrat `coop__structures`. Le fetch utilisateurs
-> subsiste sans consommateur (retrait dans la MR suivante).
+> **Étapes du retrait de l'import**
 >
-> **#1707 (V157, 2026-08-28)** : `insert_coordination_mediation` supprimée avec la
-> table `main.coordination_mediation` (réplique de `coop.mediateurs_coordonnes`,
-> unique consommateur `api.get_mediateur` lui aussi supprimé).
+> - **#1805 (V144)** : activités plus répliquées (`build_activites_endpoint`,
+>   `fetch_all_activites`, `transform_activites`, `ingest_activities` supprimés,
+>   silver `staging.coop__activites` droppé).
+> - **#2015 (V209)** : la vue de compatibilité `main.activites_coop` (et
+>   `llm.activites_coop`) est supprimée ; MIN, Nao et les scripts lisent
+>   `coop.activites` en direct.
+> - **#1707 (V157, 2026-08-28)** : `insert_coordination_mediation` supprimée avec
+>   la table `main.coordination_mediation` (unique consommateur `api.get_mediateur`,
+>   supprimé aussi).
+> - **#1724 lot 2 / #1707 (V159, 2026-08-28)** : plus d'import des structures par
+>   API (`fetch_all_structures`, `transform_structures`, `geocode_new_lieux`,
+>   `ingest_structures`, `build_role_index`, param `freeze`,
+>   `source.coop__structures`, `source.coop__activites`, `staging.coop__structures`,
+>   contrat `coop__structures`). Le DAG ne gardait qu'un filet SQL sur le
+>   registre et une capture des utilisateurs sans consommateur.
+> - **#2102 (2026-10-15) — le registre fait foi** (confirmé par l'équipe Coop) :
+>   MIN modifie les lieux coop au registre seul ; plus rien n'écrit le registre à
+>   la place de la Coop. Le DAG `coop-import` est supprimé avec :
+>   - le **filet** (`etl/load/registre_lieux_coop.py`) : réalignement du registre
+>     sur `coop.lieu_inclusion` (miroir métier, adresses, fraîcheur), inscription
+>     des lieux coop absents, retrait des orphelins (SEPT #1950) ;
+>   - le **compteur** `main.lieu_inclusion.mediateurs_en_activite`, plus écrit :
+>     calculé à la lecture par les vues (V185) ; la colonne reste (Prisma MIN)
+>     et son commentaire SQL la dit obsolète ;
+>   - la **capture des utilisateurs** (`/api/v1/utilisateurs`,
+>     `transformer_utilisateurs`, contrat `coop__utilisateurs`), sans consommateur
+>     depuis V159. Les tables `source.coop__utilisateurs` et
+>     `staging.coop__utilisateurs` restent en base : leur suppression est le
+>     ticket SEPT #2114 ;
+>   - le déclenchement du reset du cache carto (plus aucune écriture) ;
+>   - la chaîne `ci-cd-coop-import` (restore, snapshots, verdict, déploiement).
+>
+> Règles : [`cycle-de-vie-lieux-personnes.md`](../regles/cycle-de-vie-lieux-personnes.md) § 2.2-2.5.
 
-## Architecture du pipeline
+## Lire les activités {#lire-les-activites}
+
+Une activité est un accompagnement individuel ou un atelier collectif déclaré
+par un médiateur. Elle se lit dans `coop.activites`, schéma propre de la Coop
+([DS-ADR-001](../../adr/001-entrepot-plateforme-applications-au-dessus.md)).
+L'entrepôt n'en garde aucune copie ni vue intermédiaire depuis V209.
+
+| Besoin | Lecture |
+|---|---|
+| Activités en vigueur | `coop.activites` avec **`suppression IS NULL`** (les activités supprimées restent dans la table) |
+| Lieu de l'activité (registre) | `main.lieu_inclusion` joint sur `structure_coop_id = coop.activites.structure_id` ; `structure_id` vide = à distance ou à domicile |
+| Médiateur dans l'entrepôt | `coop.mediateurs.id = mediateur_id`, puis `main.personne.coop_id = coop.mediateurs.user_id` (peut manquer si le médiateur n'a pas de fiche entrepôt) |
+| Structure employeuse | `structure_employeuse_main_id` → `main.structure_administrative.id` : l'employeur **au moment de l'activité** (règle retenue pour filtrer par structure, #2015) |
+| Nombre d'accompagnements | `accompagnements_count` (1 en individuel, le nombre de participants en collectif) |
+| Thématiques | `thematiques`, codes d'énumération en `snake_case` (`aide_aux_demarches_administratives`…) |
+| Bénéficiaires (comptages) | `coop.accompagnements` (`activite_id`) × `coop.beneficiaires` ; ne jamais exposer de donnée nominative |
+
+Les deux jointures vers `main` ne dupliquent pas de ligne (`structure_coop_id`
+et `coop_id` sont uniques). Volumétrie : plusieurs millions de lignes,
+toujours filtrer par date ou agréger. Côté agent Nao, mêmes jointures sur
+`llm.coop_activites`, `llm.lieu_inclusion`, `llm.coop_mediateurs` et
+`llm.personne`.
+
+## La vérification `verification-coherence-lieux-coop`
 
 ```
-[API /api/v1/utilisateurs]            [coop.lieu_inclusion — même cluster]
-        │                                          │
-fetch_all_utilisateurs                 reconcilier_registre_lieux
-        │ (source.coop__utilisateurs)   (SQL direct : INSERT identité des lieux
-transform_utilisateurs                  vivants sans ligne registre, adresse via
-        │ (staging.coop__utilisateurs)  main.trouver_ou_creer_adresse_lieu,
-   [sans consommateur]                  rafraîchissement sur `modification`)
-                                                   │
-                                     ┌─────────────┴─────────────┐
-                                     ▼                           ▼
-                           tests_main (dead-end)     trigger carto-cache-reset (prod)
+[coop.lieu_inclusion]   [main.lieu_inclusion]      (même cluster, lecture seule)
+          └──────────┬──────────┘
+      verifier_coherence_lieux_coop  → verdict OK / NOK sur Mattermost
+                                       (NOK : la tâche échoue)
+      tests_main                     → tests qualité, mode warn (branche indépendante)
 ```
+
+- **Fichiers** : `verification-coherence-lieux-coop-dag.py`,
+  `etl/coherence_lieux_coop.py` (`verifier_coherence`, `message_mattermost`).
+- **Ce qu'elle constate**, trois cas qui ne devraient pas arriver :
+  1. un lieu coop vivant (`suppression IS NULL`) **absent du registre** (aucune
+     ligne avec ce `structure_coop_id`) : un chemin d'écriture coop a contourné
+     la double écriture ;
+  2. une **inscription orpheline** : ligne vivante du registre dont le lieu coop
+     n'existe plus du tout (suppression physique sans écho, SEPT #1950) ;
+  3. une **inscription supprimée sous un lieu coop vivant** : la ligne du
+     registre porte un `deleted_at` alors que `updated_at_min IS NULL`, donc
+     aucune décision de MIN ne l'explique.
+- **Ce qu'elle fait** : rien d'autre que lire. Verdict **OK** ou **NOK** publié
+  sur Mattermost (comptes, et jusqu'à 20 identifiants par cas) ; un NOK fait
+  échouer la tâche. Rien n'est corrigé : les cas NOK s'instruisent avec l'équipe
+  Coop. No-op si le schéma `coop` ou le registre est absent.
+- **Tests** : `tests-unitaires/coop/test_coherence_lieux_coop.py` (CI : lecture
+  seule, verdict, message) ; `tests/coop/test_coherence_lieux_coop.py` (sur base,
+  manuel : détection des trois cas sans écriture, lieu corrigé ou supprimé par MIN
+  ni signalé ni touché).
 
 ## Schedule et déclenchement
 
-- **Schedule propre** : `None`. Déclenché par `ci-cd-coop-import` (cron quotidien `0 8 * * *`) via la chaîne CI/CD : restore backup test → snapshot → run → verdict avec seuil → deploy prod si OK. Voir [`ci-cd-orchestrator.md`](../../guides/ci-cd-orchestrator.md).
-- **Déclenchement manuel** : via `ci-cd-orchestrator` ou directement `coop-import` en debug.
-- **Timeout** : 15 heures (`dagrun_timeout=timedelta(minutes=900)`).
+- **Schedule** : `0 8 * * *`, porté directement par le DAG (plus de chaîne CI/CD :
+  une vérification en lecture seule n'a rien à restaurer ni à déployer).
+- **Retries** : 0 (un NOK doit remonter tel quel). **Timeout** : 30 minutes.
+- **Déclenchement manuel** : directement depuis Airflow, param `db_conn_id` ∈
+  `sonum-test-db` / `sonum-dev-db` / `sonum-prod-db` (défaut prod).
+- **Variables** : `MATTERMOST_WEBHOOK_URI`, `MATTERMOST_NOTIFICATION_CHANNEL`.
+  Plus de token ni de connexion API Coop utilisés.
 
-## Auth et configuration
+## Déploiement de #2102
 
-| Élément | Valeur / Variable |
-|---|---|
-| Token API | `Variable.get("coop_api_token")` (Bearer) |
-| Connexion Airflow API | `coop_api` |
-| Connexion DB | param `db_conn_id` ∈ `sonum-test-db` / `sonum-dev-db` / `sonum-prod-db` |
-| Working dir | `/tmp/tmp.coop` (drop en fin de run) |
+L'ancien `coop-dag.py` (DAG `coop-import`) a été retiré du serveur Airflow et
+son historique purgé lors du nettoyage du 2026-12-14. Depuis, `deploy-dag`
+supprime du serveur les fichiers retirés du dépôt : plus d'action manuelle.
 
-## Param `freeze`
+## Règle "coordinateurs sont médiateurs" (historique)
 
-Supprimé en V159 (il ne figeait que la branche structures, disparue).
-
-## Règle "coordinateurs sont médiateurs"
-
-Tâche SQL `force_coordinators_to_mediators` après `ingest_utilisateurs` (`coop-dag.py:1584-1599`) :
+L'ancien DAG exécutait la tâche SQL `force_coordinators_to_mediators` après
+l'ingest des utilisateurs :
 
 ```sql
 UPDATE main.personne
@@ -76,35 +144,35 @@ SET is_mediateur = TRUE
 WHERE is_coordinateur = TRUE AND is_mediateur = FALSE;
 ```
 
-Raison métier à clarifier — voir `questions-metier-en-cours.md` Q1.
-
-## Réconciliation aval
-
-Le DAG ne fait pas la fusion cross-source. Il déclenche en bout de chaîne :
-- `structures-similarities-merge` — fusion structures Coop / idposte / Aidants Connect / Carto.
-- `personne-similarities-merge` — fusion personnes / médiateurs.
-
-Règles de fusion partiellement documentées dans [`CONTACT_MERGE.md`](../regles/contact-personne.md).
-
----
+Elle a disparu avec l'ingest des personnes (#1707). Raison métier jamais
+clarifiée — voir `questions-metier-en-cours.md` Q1.
 
 ## Périmètre API Coop
 
-L'API Coop (`https://coop-numerique.anct.gouv.fr/api/v1/`) expose 7 endpoints, tous en GET (read-only). Le DAG en importe 3 :
+L'API Coop (`https://coop-numerique.anct.gouv.fr/api/v1/`) expose 7 endpoints,
+tous en GET. **Aucun n'est plus appelé par le dataspace** depuis #2102.
 
 | Endpoint | Importé ? | Note |
 |---|---|---|
-| `/api/v1/structures` | ✅ | |
-| `/api/v1/utilisateurs` | ✅ | inclut les `lieu_activite` inline (cf Section 2 affectations) |
-| `/api/v1/activites` | ❌ | plus importé depuis #1805 — `main.activites_coop` est une vue sur `coop.activites` (V144) |
-| `/api/v1/lieux-activite` | ❌ | redondant — les lieux arrivent inline dans `utilisateurs` |
+| `/api/v1/structures` | ❌ | plus importé depuis V159 — registre `main.lieu_inclusion` + lecture directe de `coop.lieu_inclusion` |
+| `/api/v1/utilisateurs` | ❌ | plus importé depuis #2102 (sans consommateur depuis V159) ; tables source/staging à supprimer (#2114) |
+| `/api/v1/activites` | ❌ | plus importé depuis #1805 — les activités se lisent dans `coop.activites` |
+| `/api/v1/lieux-activite` | ❌ | jamais importé |
 | `/api/v1/archives-v1/cras` | ❌ | voir Q2 |
 | `/api/v1/statistiques` | ❌ | voir Q2 |
 | `/api/v1/health`, `/api/v1/openapi`, `/api/v1/documentation` | ❌ | utilitaires (normal) |
 
-## Affectations cross-source `main.personne_affectations`
+---
 
-Le DAG Coop pose deux types d'affectation, selon une règle métier importante (`http_airflow.py:687-713`) :
+> ⚠️ **Tout ce qui suit décrit l'ancien pipeline d'import** (structures retirées
+> en V159, personnes en #1707, DAG supprimé en #2102) : les pointeurs vers
+> `coop-dag.py` et `http_airflow.py` renvoient à du code qui n'existe plus. Ces
+> sections restent comme mémoire des règles et des colonnes ; ne pas s'en servir
+> pour décrire le fonctionnement actuel.
+
+## Affectations cross-source `main.personne_affectations` (historique)
+
+Le DAG Coop posait deux types d'affectation, selon une règle métier importante (`http_airflow.py:687-713`) :
 
 - **`type='lieu_activite'`** — toujours, depuis `attributes.mediateur.en_activite` de chaque utilisateur.
 - **`type='structure_emploi'`** — uniquement si **`cn_pg_id IS NULL` OU `conseiller_numerique_id IS NULL`** côté incoming Coop (= utilisateur pas pleinement identifié comme CoNum). Sinon, c'est `schema-idPoste` qui pose `structure_emploi` avec `source='idposte'` → évite le doublon cross-source.
@@ -130,8 +198,8 @@ Tableau cross-source consolidé : voir [`questions-metier-en-cours.md`](../../ch
 ### Schéma cible — `main.structure`
 
 Schéma commun aux 4 sources. **Source de vérité** :
-- [`database/data_dict.md`](../../../database/data_dict.md) (généré 2026-03-13 commit `27683c9`, fraîcheur Q17)
-- [`database/MCD.svg`](../../../database/MCD.svg)
+- [`database/data_dict.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/database/data_dict.md) (généré 2026-03-13 commit `27683c9`, fraîcheur Q17)
+- [`database/MCD.svg`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/database/MCD.svg)
 - Migrations `database/migrations/V*.sql` pour les évolutions post-mars 2026
 
 Migrations qui touchent `main.structure` :
@@ -234,7 +302,7 @@ Tâche SQL post-ingest `force_coordinators_to_mediators` (rechercher ce nom dans
 | `bb06430` | 22/04 | Typologies corrompues `{"['MUNI']"}` — double normalisation arrays PG (Python list → repr → re-parse) ; le merge cross-source contaminait ensuite les doublons propres |
 | `30f77fa` | 21/04 | Structures avec `id_pg` skippées par `transform_coop_structures` (réputées prises par idposte, mais idposte n'importe que les structures employant un CN). Communes-mères de médiateurs non-CN perdues + affectations `structure_emploi` perdues. Dédup désormais case-insensitive |
 
-Garde-fous personnes : voir section Personnes ci-dessous. Liste exhaustive cross-source : [`../CHANGELOG.md`](../../../CHANGELOG.md).
+Garde-fous personnes : voir section Personnes ci-dessous. Liste exhaustive cross-source : [`../CHANGELOG.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/CHANGELOG.md).
 
 ---
 
@@ -251,8 +319,8 @@ Garde-fous personnes : voir section Personnes ci-dessous. Liste exhaustive cross
 ### Schéma cible — `main.personne`
 
 Schéma commun aux 3 sources qui écrivent (Coop, schema-idPoste, Aidants Connect). Carto n'y touche pas. Source de vérité :
-- [`database/data_dict.md`](../../../database/data_dict.md) (généré 2026-03-13, fraîcheur Q17)
-- [`database/MCD.svg`](../../../database/MCD.svg)
+- [`database/data_dict.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/database/data_dict.md) (généré 2026-03-13, fraîcheur Q17)
+- [`database/MCD.svg`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/database/MCD.svg)
 
 Migrations qui touchent `main.personne` :
 - V004 (CREATE — `coop_id`, `cn_pg_id`, `conseiller_numerique_id`, `aidant_connect_id` chacun UNIQUE, `is_mediateur`, `is_coordinateur`, `contact JSONB`, champs AC)

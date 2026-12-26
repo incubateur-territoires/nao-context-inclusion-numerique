@@ -104,8 +104,11 @@ import json
 hook = PostgresHook(postgres_conn_id=db_conn_id)
 conn = hook.get_conn()
 with conn.cursor() as cursor:
-    execute_values(cursor,
-        f"INSERT INTO source.{table} (run_id, source_key, donnee) VALUES %s", rows)
+    execute_values(
+        cursor,
+        f"INSERT INTO source.{table} (run_id, source_key, donnee) VALUES %s",
+        rows,
+    )
 conn.commit()
 # NE PAS fermer la connexion (pattern établi). Log: "[source] N lignes insérées dans source.X (run_id=...)"
 ```
@@ -176,18 +179,28 @@ Fabrique de **sink** agnostique d'Airflow (prend une connexion psycopg2 ouverte)
 SIRENE_TABLE = "source.sirene__etablissements"
 BAN_TABLE = "source.ban__adresses"
 
+
 def make_source_sink(conn, run_id, table):
     def sink(records, source_key):
-        if not records: return
-        rows = [(run_id, source_key, json.dumps(r, ensure_ascii=False, default=str)) for r in records]
+        if not records:
+            return
+        rows = [
+            (run_id, source_key, json.dumps(r, ensure_ascii=False, default=str))
+            for r in records
+        ]
         try:
             with conn.cursor() as cur:
-                execute_values(cur,
-                    f"INSERT INTO {table} (run_id, source_key, donnee) VALUES %s", rows)
+                execute_values(
+                    cur,
+                    f"INSERT INTO {table} (run_id, source_key, donnee) VALUES %s",
+                    rows,
+                )
             conn.commit()
             # log info "[source] N lignes insérées dans {table}"
         except Exception as e:
-            logger.error("[source] échec capture %s ...", table); conn.rollback()  # n'interrompt jamais
+            logger.error("[source] échec capture %s ...", table)
+            conn.rollback()  # n'interrompt jamais
+
     return sink
 ```
 Clés : réutilise la connexion (commit par lot), **try/except qui avale l'erreur** (rollback + log), append-only.

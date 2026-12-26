@@ -3,12 +3,10 @@
 > **Statut** : Sections 1 (vue d'ensemble + architecture), 2a (structures), 2b (personnes), 2c (affectations) et "Historique des fixes" couvertes. Sections **à compléter** : sous-systèmes postes, contrats, formations (logique d'agrégation/normalisation côté `postes_conum.py`). Subventions traitées dans [`subventions-conseiller-numerique.md`](../regles/subventions-conseiller-numerique.md). Réconciliation aval pas encore documentée.
 >
 > **Doc complémentaire** : [`subventions-conseiller-numerique.md`](../regles/subventions-conseiller-numerique.md) — système V1 (DGCL) / V2 (DITP+DGE) / bonifications QPV. Le présent doc couvre le DAG hors-subventions.
->
-> **Questions métier ouvertes** : voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) (Q6).
 
 ## Vue d'ensemble
 
-Le DAG `schema-idPoste` ingère les données de pilotage du dispositif **Conseillers Numériques France Services (CoNum)** depuis un fichier CSV de gestion centralisée (PMU/PNM) maintenu côté ANCT/État. Il transforme ces données brutes en postes, personnes, structures, contrats, formations et subventions, puis les charge dans `main.*` et déclenche les DAGs de réconciliation aval.
+Le DAG `schema-idPoste` ingère les données de pilotage du dispositif **Conseillers Numériques France Services (CoNum)** depuis un fichier CSV de gestion centralisée (PMU/PNM) maintenu côté ANCT/État. Il transforme ces données brutes en postes, personnes, structures, contrats, formations et subventions, puis les charge dans `main.*`.
 
 Source amont : CSV CoNum (un row par conseiller numérique affecté), récupéré via S3 (`IDPOSTE_S3_BUCKET`), avec fallback local `/opt/airflow/data/conum.csv` (convention dev).
 
@@ -46,9 +44,6 @@ process_personne_upsert_file (main.personne, is_mediateur=TRUE, edited_by='id-po
         ├─► truncate_formation_table → process_formation_file (main.formation)
         │
         └─► truncate_subvention_table → process_subvention_file (main.subvention)
-                │
-                └─► trigger structures-similarities-merge (reset_dag_run=True — voir Q6)
-                └─► trigger personne-similarities-merge (reset_dag_run=True)
 ```
 
 ## Schedule et déclenchement
@@ -96,11 +91,7 @@ CSV separator : `;`. Marqueur source à chaque INSERT/UPDATE : `edited_by='id-po
 
 ## Réconciliation aval
 
-Trois tâches finales (`process_formation_file_task`, `process_subvention_file_task`, `process_contrat_file_task`) déclenchent chacune les deux DAGs de réconciliation :
-- `structures-similarities-merge`
-- `personne-similarities-merge`
-
-Avec `reset_dag_run=True` (voir Q6).
+Le DAG ne déclenche plus aucune réconciliation : `structures-similarities-merge` et `personne-similarities-merge` n'existent plus. La réconciliation des personnes tourne seule, chaque jour à 11 h (`personne-reconciliation-dag.py`).
 
 ---
 
@@ -117,7 +108,7 @@ Avec `reset_dag_run=True` (voir Q6).
 
 ### Schéma cible — `main.structure`
 
-Schéma commun aux 4 sources. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible--mainstructure).
+Schéma commun aux 4 sources. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible-mainstructure).
 
 ### Comportement par champ — schema-idPoste sur `main.structure`
 
@@ -187,7 +178,7 @@ Pas de fix isolé spécifique à schema-idPoste en avril 2026. Évolutions du so
 
 ### Schéma cible — `main.personne`
 
-Schéma commun aux 3 sources qui écrivent. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible--mainpersonne).
+Schéma commun aux 3 sources qui écrivent. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible-mainpersonne).
 
 ### Comportement par champ — schema-idPoste sur `main.personne`
 
@@ -251,7 +242,7 @@ Pas de cascade. Match simple par `cn_pg_id` UNIQUE.
 
 ### Schéma cible — `main.personne_affectations`
 
-Schéma commun aux 3 sources. Description complète et migrations (V014, V019, V042, V043) : voir [`coop.md`](coop.md#schéma-cible--mainpersonne_affectations).
+Schéma commun aux 3 sources. Description complète et migrations (V014, V019, V042, V043) : voir [`coop.md`](coop.md#schéma-cible-mainpersonne_affectations).
 
 ### Comportement par champ — schema-idPoste sur `main.personne_affectations`
 

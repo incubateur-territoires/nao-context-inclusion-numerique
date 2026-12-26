@@ -2,8 +2,8 @@
 
 Ce document décrit les règles qui gouvernent l'exposition d'une **structure** (un lieu) dans `api.carto`, ainsi que l'origine et la forme de chaque attribut renvoyé.
 
-Pour la logique d'affichage des **médiateurs rattachés** (règles par personne, branches UNION), voir [`api-carto-regles.md`](api-carto-regles.md).
-Pour la logique de peuplement de la table `main.structure`, voir [`main-structure-regles.md`](main-structure-regles.md) *(à rédiger, si pas encore présent)*.
+Pour la logique d'affichage des **médiateurs rattachés** (règles par personne, branches UNION), voir `api-carto-regles.md`.
+Pour la logique de peuplement de la table `main.structure`, voir `main-structure-regles.md` *(à rédiger, si pas encore présent)*.
 
 ## 1. Structure d'une ligne du flux
 
@@ -152,7 +152,7 @@ Lu depuis `structure.contact` (JSONB) :
 | `site_web` | `structure.contact.site_web` | URL du site. |
 | `courriels` | concat `structure.contact.emails.*` avec `'\|'` | Agrégé via CTE `courriels` avec `string_agg`. |
 
-À ne pas confondre avec le contact des personnes dans `mediateurs[]` — ces contacts proviennent de `main.personne.contact` et suivent des règles différentes (voir [`api-carto-regles.md`](api-carto-regles.md)).
+À ne pas confondre avec le contact des personnes dans `mediateurs[]` — ces contacts proviennent de `main.personne.contact` et suivent des règles différentes (voir `api-carto-regles.md`).
 
 ### 4.5 Attributs descriptifs et éditoriaux
 
@@ -187,13 +187,13 @@ Champs de type `text[]`, écrits tels quels :
 |---|---|
 | `date_maj` | `COALESCE(structure.updated_at, structure.created_at)` |
 
-**Attention** : `updated_at` est bumpé par **n'importe quelle** écriture sur la ligne, y compris quand aucune donnée métier ne change (ex : `edited_by` qui bascule d'une source à l'autre). Ce n'est pas un signal fiable de « dernière mise à jour métier » — voir [`main-personne-regles.md §5`](main-personne-regles.md) pour un diagnostic similaire côté personne.
+**Attention** : `updated_at` est bumpé par **n'importe quelle** écriture sur la ligne, y compris quand aucune donnée métier ne change (ex : `edited_by` qui bascule d'une source à l'autre). Ce n'est pas un signal fiable de « dernière mise à jour métier » — voir `main-personne-regles.md §5` pour un diagnostic similaire côté personne.
 
 ### 4.8 Médiateurs
 
 | Champ | Règle |
 |---|---|
-| `mediateurs` | Agrégat JSONB des personnes rattachées à la structure via `personne_affectations.type = 'lieu_activite'` actif, selon les branches UNION décrites dans [`api-carto-regles.md`](api-carto-regles.md). |
+| `mediateurs` | Agrégat JSONB des personnes rattachées à la structure via `personne_affectations.type = 'lieu_activite'` actif, selon les branches UNION décrites dans `api-carto-regles.md`. |
 
 ## 5. Sources et DAGs producteurs de `main.structure`
 
@@ -220,7 +220,7 @@ Le chemin typique d'une structure jusqu'à `api.carto` :
 ## 7. Angles morts connus
 
 1. **Structures à `id_pg`** : historiquement skippées par le transform `coop_structures` avec l'hypothèse que idposte les importerait. Si idposte ne les a pas dans son flux (ex : communes-mères employeuses de médiateurs non-CN), la structure n'arrive jamais en base. **Corrigé** par `fix/coop-structures-with-idpg` (2026-04-22).
-2. **Doublons coop** : coop expose parfois **deux UUIDs** pour la même entité réelle (même SIRET, même nom à la casse près). Notre dédoublonnage case-insensitive garde une seule ligne en base, mais perd le second `structure_coop_id` — les affectations qui référencent l'UUID perdu sont orphelines. Voir [`ticket-coop-doublons-structures.md`](ticket-coop-doublons-structures.md).
+2. **Doublons coop** : coop expose parfois **deux UUIDs** pour la même entité réelle (même SIRET, même nom à la casse près). Notre dédoublonnage case-insensitive garde une seule ligne en base, mais perd le second `structure_coop_id` — les affectations qui référencent l'UUID perdu sont orphelines. Voir `ticket-coop-doublons-structures.md`.
 3. **Filtre V063 strict** : 48 structures sont totalement exclues d'`api.carto` car leurs seuls médiateurs rattachés sont des coop non labellisés sans `structure_emploi` actif. Les fixes 1 (`id_pg`) et 2 (ticket coop doublons) restaureront une partie de ces emplois et devraient réduire ce nombre.
 4. **`date_maj` peu fiable** : `updated_at` est bumpé par toute écriture, pas seulement par une modification métier. À interpréter avec prudence côté consommateur.
 

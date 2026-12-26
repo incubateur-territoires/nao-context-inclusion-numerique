@@ -15,7 +15,7 @@ Table de gestion des formations des Conseillers Numériques.
 
 | Property | Value |
 |----------|-------|
-| **Row Count** | 5,787 |
+| **Row Count** | 5,772 |
 
 ## Columns (14)
 

@@ -16,8 +16,7 @@ CSV Intermédiaire (subvention.csv)
 Table PostgreSQL (main.subvention)
     ↓
 Vues métier
-    ├── min.postes_conseiller_numerique_synthese (analyse)
-    └── dataviz.poste (visualisation Metabase)
+    └── min.postes_conseiller_numerique_synthese (analyse)
     ↓
 Rapports et tableaux de bord
 ```
@@ -68,7 +67,7 @@ mois_consommés_sur_la_période_de_financement_dgcl  # Mois utilisés DGCL
 
 # V2 - DITP/DGE
 montant_subventions_total_(=ae_total)              # Montant TOTAL V2 (subv + bonif)
-bonifications_découlant_du_lieu_de_permanence      # Bonification seule (0, 7500, 10125)
+bonifications_découlant_du_lieu_de_permanence      # Bonification seule (0, 7500, 17000, 27500 ; 10125 avant le fichier du 07/12/2026)
 avoir_v2                                           # Avoirs V2
 montant_versement_1e_tranche                       # 1er versement V2
 montant_versement_2e_tranche                       # 2e versement V2
@@ -161,7 +160,7 @@ CREATE TABLE main.subvention (
 Le CSV source a **plusieurs lignes par poste** (une par conseiller). Les données sont agrégées :
 
 ```python
-data_grouped = data.groupby('id_poste', as_index=False).agg(agg_dict)
+data_grouped = data.groupby("id_poste", as_index=False).agg(agg_dict)
 ```
 
 ### 2. Stratégies d'agrégation
@@ -262,40 +261,7 @@ COALESCE(s.montant_subvention_v1, 0) + COALESCE(s.montant_subvention_v2, 0) as m
 
 ### Vue `dataviz.poste`
 
-Vue pour Metabase qui crée **3 lignes virtuelles par poste** (DGCL, DITP, DGE) pour faciliter les analyses par source de financement.
-
-**Structure** :
-
-```sql
--- Ligne DGCL (V1)
-SELECT
-    ...
-    'DGCL' AS source_de_financement,
-    subvention.montant_subvention_v1 AS "montant_subventions_hors_bonification",
-    'Non' AS territoire_prioritaire,
-    NULL AS "bonification découlant du lieu de permanence",
-    subvention.montant_subvention_v1 AS "montant_subventions_total"
-FROM ...
-WHERE subvention.montant_subvention_v1 IS NOT NULL
-
-UNION ALL
-
--- Ligne DITP (V2)
-SELECT
-    ...
-    'DITP' AS source_de_financement,
-    subvention.montant_subvention_v2 - COALESCE(subvention.montant_bonification_v2, 0) AS "montant_subventions_hors_bonification",
-    CASE WHEN subvention.montant_bonification_v2 > 0 THEN 'Oui' ELSE 'Non' END AS territoire_prioritaire,
-    subvention.montant_bonification_v2 AS "bonification découlant du lieu de permanence",
-    subvention.montant_subvention_v2 AS "montant_subventions_total"
-FROM ...
-WHERE subvention.date_debut_financement_ditp IS NOT NULL
-
-UNION ALL
-
--- Ligne DGE (V2) - même structure que DITP
-...
-```
+Supprimée par V208 (#2053), avec Metabase.
 
 ## Bonifications V2 (territoires prioritaires)
 
@@ -341,7 +307,20 @@ Exemples :
 | **Total V2 convention** | 252 304 630 € | Montant total V2 conventionné (avec bonif) |
 | **Total V2 versé** | 111 710 457 € | Montant total V2 versé (44.3%) |
 | **Postes avec bonif 7500€** | 1 350 | Postes en territoire QPV |
-| **Postes avec bonif 10125€** | 109 | Postes en territoire QPV+ |
+| **Postes avec bonif 10125€** | 109 | Postes en territoire QPV+ (palier disparu au fichier du 07/12/2026) |
+
+### Paliers V2 depuis le fichier du 07/12/2026
+
+Le fichier id-poste du 07/12/2026 (et sa correction du 16/12) recalcule le V2 de tous les postes :
+
+| Avant (hors bonification + bonification) | Après | Postes |
+|---|---|---|
+| 50 000 + 7 500 | 42 500 + 7 500 | 1 411 |
+| 50 000 + 0 | 42 500 + 0 | 1 206 |
+| 67 500 ou 70 000 + 10 125 | 42 500 + 27 500 | 113 |
+| 67 500 ou 70 000 + 0 | 42 500 + 17 000 | 97 |
+
+Le montant hors bonification vaut désormais 42 500 € pour tous les postes ; le palier 10 125 € disparaît au profit de 17 000 € et 27 500 €. Le total V2 conventionné passe de 142,3 à 130,9 M€. Les références du rapport de validation (`scripts/rapport_validation.py`) suivent ces paliers : Allier postes 186 et 187 à 50 000 € en V2, métriques « bonif 17000€ » et « bonif 27500€ » à la place de « bonif 10125€ ».
 
 ### Requêtes de validation
 
@@ -525,10 +504,10 @@ ORDER BY p.poste_conum_id;
 **Solution** :
 ```python
 # ❌ FAUX
-agg_dict['bonifications_découlant_du_lieu_de_permanence'] = 'sum'
+agg_dict["bonifications_découlant_du_lieu_de_permanence"] = "sum"
 
 # ✅ CORRECT
-agg_dict['bonifications_découlant_du_lieu_de_permanence'] = 'max'
+agg_dict["bonifications_découlant_du_lieu_de_permanence"] = "max"
 ```
 
 #### Problème 2 : Double comptage des bonifications
@@ -690,11 +669,11 @@ FROM min.postes_conseiller_numerique_synthese;
 
 ```python
 # ❌ FAUX
-agg_dict['bonifications_découlant_du_lieu_de_permanence'] = 'sum'
+agg_dict["bonifications_découlant_du_lieu_de_permanence"] = "sum"
 # → Un poste avec 2 conseillers = 7500 * 2 = 15000€ (incorrect)
 
 # ✅ CORRECT
-agg_dict['bonifications_découlant_du_lieu_de_permanence'] = 'max'
+agg_dict["bonifications_découlant_du_lieu_de_permanence"] = "max"
 # → Un poste avec 2 conseillers = max(7500, 7500) = 7500€ (correct)
 ```
 
@@ -765,13 +744,13 @@ Refonte majeure du modèle de données :
 - `etl/transform/ingest/postes_conum.py` : transformation ETL
 - `schema-idPoste.py` : DAG Airflow complet
 - `database/migrations/V048_*.sql` : structure de la table
-- `database/migrations/V049_*.sql` : vue dataviz
+- `database/migrations/V049_*.sql` : vue dataviz (supprimée par V208)
 - `database/migrations/V050_*.sql` : vue synthèse
 - `scripts/rapport_validation.py` : tests et valeurs de référence
 
 ### Documentation complémentaire
 
-- [Règles de transformation V2](./regles-subventions-v2.md) : focus technique sur V2
+- Règles de transformation V2 : focus technique sur V2
 - Schéma de base de données : voir migrations dans `database/migrations/`
 
 ### Contacts et support

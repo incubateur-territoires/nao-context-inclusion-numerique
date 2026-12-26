@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import timedelta
 
@@ -15,7 +16,10 @@ from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOpe
 from airflow.sdk import Param
 from airflow.task.trigger_rule import TriggerRule
 
+from etl.core.notification import bilan_runs_cicd
+from etl.core.notification import fusionner_conf_cible
 from mattermost_notifier import MattermostNotifier
+from mattermost_notifier import dag_run_url
 
 # ---------------------------------------------------------------------------
 # Configuration des DAGs CI/CD schedulés
@@ -30,11 +34,6 @@ CICD_TARGETS = [
         "dag_cible": "aidants-connect-import",
         "schedule": "0 5 * * *",
         "tags": ["ci-cd", "validation", "aidants-connect"],
-    },
-    {
-        "dag_cible": "coop-import",
-        "schedule": "0 8 * * *",
-        "tags": ["ci-cd", "validation", "coop"],
     },
     {
         "dag_cible": "schema-idPoste",
@@ -70,6 +69,26 @@ def dag_success_callback(context):
 
 def dag_failure_callback(context):
     _get_notifier().notify(context, "DAG", "FAILURE")
+
+
+class _TriggerDagCible(TriggerDagRunOperator):
+    """Déclenche le DAG cible avec `params.conf_cible` + la base imposée.
+
+    `conf` est rendu par Jinja clé par clé : un dict entier ne peut pas y être
+    injecté par template sans `render_template_as_native_obj`, qui changerait
+    le rendu de tous les templates du DAG. La conf est donc posée ici.
+    """
+
+    def __init__(self, *, db_conn_id: str, **kwargs):
+        super().__init__(**kwargs)
+        self._db_conn_id = db_conn_id
+
+    def execute(self, context):
+        self.conf = fusionner_conf_cible(
+            context["params"].get("conf_cible"), self._db_conn_id
+        )
+        logging.info("Conf transmise à %s : %s", self.trigger_dag_id, self.conf)
+        return super().execute(context)
 
 
 def _build_database_url(conn_id: str) -> str:
@@ -250,6 +269,29 @@ def notifier_mattermost_fn(**kwargs):
     db_conn_id = params.get("db_conn_id", "sonum-test-db")
     auto_deploy = params.get("auto_deploy_prod", False)
 
+    # État réel des runs déclenchés : le verdict seul ne dit ni que le run de
+    # test a échoué (evaluer alors upstream_failed), ni que le run prod a réussi.
+    etats = ti.get_task_states(
+        dag_id=ti.dag_id,
+        task_ids=["trigger_dag_cible", "trigger_dag_prod"],
+        run_ids=[run_id],
+    ).get(run_id, {})
+
+    def _url_run(task_id):
+        run_id_cible = ti.xcom_pull(task_ids=task_id, key="trigger_run_id")
+        return dag_run_url(dag_cible, run_id_cible) if run_id_cible else None
+
+    bilan_runs = bilan_runs_cicd(
+        dag_cible=dag_cible,
+        etat_cible=etats.get("trigger_dag_cible"),
+        url_cible=_url_run("trigger_dag_cible"),
+        auto_deploy=auto_deploy,
+        verdict=verdict,
+        etat_prod=etats.get("trigger_dag_prod"),
+        url_prod=_url_run("trigger_dag_prod"),
+    )
+    conf_cible = params.get("conf_cible") or {}
+
     entete = (
         f"| Champ | Valeur |\n"
         f"|:------|:-------|\n"
@@ -259,19 +301,12 @@ def notifier_mattermost_fn(**kwargs):
         f"| **Base de test** | `{db_conn_id}` |\n"
         f"| **Auto-deploy prod** | {'oui' if auto_deploy else 'non'} |\n"
     )
+    if conf_cible:
+        entete += (
+            f"| **Conf cible** | `{json.dumps(conf_cible, ensure_ascii=False)}` |\n"
+        )
 
-    # Construire le complément sur le déploiement prod
-    deploy_info = ""
-    if auto_deploy:
-        if verdict == "OK":
-            deploy_info = (
-                "\n\n:rocket: **Déploiement prod** : "
-                f"DAG `{dag_cible}` lancé sur `sonum-prod-db`."
-            )
-        else:
-            deploy_info = (
-                "\n\n:no_entry_sign: **Déploiement prod** : ignoré (verdict NOK)."
-            )
+    deploy_info = f"\n\n{bilan_runs}" if bilan_runs else ""
 
     if markdown:
         icon = ":large_green_circle:" if verdict == "OK" else ":red_circle:"
@@ -364,8 +399,23 @@ def _create_cicd_dag(
             "seuil_tolerance": Param(
                 default=3.0,
                 type="number",
-                title="Seuil de tolérance (%)",
-                description="Pourcentage maximum de diminution autorisée par table.",
+                title="Seuil de tolérance du rapport (%)",
+                description=(
+                    "Pourcentage maximum de diminution autorisée par métrique entre "
+                    "les rapports avant/après le run de test. Décide du déploiement "
+                    "prod ; n'est pas transmis au DAG cible (les gardes propres au "
+                    "DAG cible se règlent via conf_cible)."
+                ),
+            ),
+            "conf_cible": Param(
+                default={},
+                type="object",
+                title="Conf transmise au DAG cible",
+                description=(
+                    "Surcharge des params du DAG cible, pour le run de test et le run "
+                    'prod (ex. {"garde_baisse_max_pct": 7} pour schema-idPoste). '
+                    "db_conn_id est toujours imposé par l'orchestrateur."
+                ),
             ),
             "db_conn_id": Param(
                 default="sonum-test-db",
@@ -408,12 +458,10 @@ def _create_cicd_dag(
             python_callable=snapshot_avant_fn,
         )
 
-        trigger_dag_cible = TriggerDagRunOperator(
+        trigger_dag_cible = _TriggerDagCible(
             task_id="trigger_dag_cible",
             trigger_dag_id="{{ params.dag_cible }}",
-            conf={
-                "db_conn_id": "sonum-test-db",
-            },
+            db_conn_id="sonum-test-db",
             wait_for_completion=True,
             poke_interval=60,
             reset_dag_run=True,
@@ -442,12 +490,10 @@ def _create_cicd_dag(
             ignore_downstream_trigger_rules=False,
         )
 
-        trigger_dag_prod = TriggerDagRunOperator(
+        trigger_dag_prod = _TriggerDagCible(
             task_id="trigger_dag_prod",
             trigger_dag_id="{{ params.dag_cible }}",
-            conf={
-                "db_conn_id": "sonum-prod-db",
-            },
+            db_conn_id="sonum-prod-db",
             wait_for_completion=True,
             poke_interval=60,
             reset_dag_run=True,
@@ -473,7 +519,7 @@ def _create_cicd_dag(
 # Génération des DAGs
 # ---------------------------------------------------------------------------
 
-# 4 DAGs schedulés (auto_deploy_prod=True par défaut)
+# 3 DAGs schedulés (auto_deploy_prod=True par défaut)
 for _target in CICD_TARGETS:
     globals()[f"ci-cd-{_target['dag_cible']}"] = _create_cicd_dag(
         dag_cible=_target["dag_cible"],
@@ -485,12 +531,11 @@ for _target in CICD_TARGETS:
 
 # DAG manuel (auto_deploy_prod=False, schedule=None, enum)
 globals()["ci-cd-orchestrator"] = _create_cicd_dag(
-    dag_cible="coop-import",
+    dag_cible="carto-dag-import",
     schedule=None,
     tags=["ci-cd", "validation", "orchestrator"],
     auto_deploy_default=False,
     dag_cible_enum=[
-        "coop-import",
         "carto-dag-import",
         "schema-idPoste",
         "aidants-connect-import",

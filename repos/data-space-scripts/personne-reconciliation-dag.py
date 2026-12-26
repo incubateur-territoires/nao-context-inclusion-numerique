@@ -4,7 +4,7 @@ Deux responsabilités, chaque jour après la chaîne d'ingest (carto 01:00,
 AC 05:00, coop 08:00) :
 
 1. ``detecter_doublons_intra_source`` : photographie (TRUNCATE + INSERT) des
-   doublons INTRA-source dans ``dataviz.personne_doublons_intra_source`` —
+   doublons INTRA-source dans ``staging.personne__doublons_intra_source`` —
    deux identifiants distincts de la même source pour le même nom normalisé
    sur la même structure administrative. Non fusionnables côté entrepôt
    (comptes recréés à l'import suivant, constaté sur 277/640 fusions de
@@ -26,6 +26,7 @@ AC 05:00, coop 08:00) :
    'complementaire_meme_sa'), même mécanique que le curatif du 18/08
    (scripts/fusion_homonymes_ac_coop_1582.sql).
 """
+
 from datetime import datetime
 
 from airflow import DAG
@@ -85,7 +86,7 @@ with DAG(
     on_failure_callback=dag_failure_callback,
     on_success_callback=dag_success_callback,
     description=(
-        "Détecte les doublons de personnes intra-source (liste dataviz) et "
+        "Détecte les doublons de personnes intra-source (photographie staging) et "
         "fusionne automatiquement les paires cross-source strictement "
         "complémentaires sur la même structure administrative (#1824)."
     ),
@@ -112,7 +113,7 @@ with DAG(
         conn_id="{{ params['db_conn_id'] }}",
         sql=f"""
         BEGIN;
-        TRUNCATE dataviz.personne_doublons_intra_source;
+        TRUNCATE staging.personne__doublons_intra_source;
         WITH
         {_BASE_CTE},
         intra AS (
@@ -148,7 +149,7 @@ with DAG(
             WHERE (b1.cn_pg_id IS NOT NULL OR b1.conseiller_numerique_id IS NOT NULL)
               AND (b2.cn_pg_id IS NOT NULL OR b2.conseiller_numerique_id IS NOT NULL)
         )
-        INSERT INTO dataviz.personne_doublons_intra_source
+        INSERT INTO staging.personne__doublons_intra_source
             (source, personne_id_1, personne_id_2, source_id_1, source_id_2,
              prenom, nom, structure_administrative_id, denomination_structure)
         SELECT DISTINCT i.source, i.personne_id_1, i.personne_id_2,
@@ -201,9 +202,9 @@ with DAG(
                     UNION ALL SELECT id_b FROM candidates
                 ) t GROUP BY id HAVING count(*) > 1
                 UNION
-                SELECT personne_id_1 FROM dataviz.personne_doublons_intra_source
+                SELECT personne_id_1 FROM staging.personne__doublons_intra_source
                 UNION
-                SELECT personne_id_2 FROM dataviz.personne_doublons_intra_source
+                SELECT personne_id_2 FROM staging.personne__doublons_intra_source
             )
             SELECT id_a, id_b FROM candidates c
             WHERE NOT EXISTS (SELECT 1 FROM ambigus a WHERE a.id IN (c.id_a, c.id_b));

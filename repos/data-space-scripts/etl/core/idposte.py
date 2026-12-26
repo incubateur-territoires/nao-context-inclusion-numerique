@@ -91,3 +91,37 @@ def consolider_structures(
 
         resultats.append(r)
     return resultats
+
+
+def evaluer_garde_volume(
+    comptages_base: dict[str, int],
+    comptages_fichier: dict[str, int],
+    baisse_max_pct: float,
+) -> list[str]:
+    """Garde de volume du run idposte, avant tout TRUNCATE / recalcul.
+
+    L'export CoNum est cumulatif : d'un run à l'autre, ses volumes ne font
+    que croître, à l'exception des contrats non rompus qui baissent au rythme
+    des ruptures (~2 %/mois mesuré en 2026). Une chute plus franche signale un
+    export partiel : le charger viderait main.contrat et désactiverait les
+    affectations idposte de toutes les personnes absentes.
+
+    La référence est la base cible elle-même (dernier run chargé), pas le run
+    de test du DAG ci-cd : le run prod re-télécharge le fichier, qui peut
+    différer de celui validé sur la base de test.
+
+    Renvoie la liste des anomalies (vide = OK). Une mesure à 0 en base (base
+    neuve) n'est pas comparée.
+    """
+    anomalies = []
+    for mesure, en_base in comptages_base.items():
+        if not en_base:
+            continue
+        dans_fichier = comptages_fichier.get(mesure, 0)
+        baisse_pct = (en_base - dans_fichier) * 100 / en_base
+        if baisse_pct > baisse_max_pct:
+            anomalies.append(
+                f"{mesure} : {en_base} en base → {dans_fichier} dans le fichier "
+                f"(-{baisse_pct:.1f} %, seuil {baisse_max_pct} %)"
+            )
+    return anomalies

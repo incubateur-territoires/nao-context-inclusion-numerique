@@ -15,11 +15,11 @@ Trois écoles principales, qui répondent à des usages différents :
 | École | Principe | Optimisé pour | Usage ici |
 |-------|----------|---------------|-----------|
 | **Relationnel normalisé (3NF)** — Codd/Inmon | Éliminer la redondance : chaque fait stocké une fois, relations par FK | Écriture, intégrité, applications transactionnelles | **`main`** (consommé par MIN : lectures/écritures unitaires, intégrité forte) |
-| **Dimensionnel (étoile)** — Kimball | Tables de **faits** (événements, mesures) entourées de **dimensions** (axes d'analyse) dénormalisées | Lecture analytique, agrégations, compréhension métier | **`dataviz`** (Metabase : agrégats par territoire, temps, type) |
+| **Dimensionnel (étoile)** — Kimball | Tables de **faits** (événements, mesures) entourées de **dimensions** (axes d'analyse) dénormalisées | Lecture analytique, agrégations, compréhension métier | Une couche de restitution analytique, si le besoin revient (agrégats par territoire, temps, type) |
 | **Data Vault** — Linstedt | Hubs (clés métier) / Links (relations) / Satellites (attributs historisés) | Intégration multi-sources à très grande échelle, auditabilité | Voir "Aller plus loin" en fin de fiche |
 
 Le point clé : **une même donnée est modélisée différemment selon la couche** — normalisée
-en `main`, dimensionnelle en `dataviz`. Ce n'est pas de la duplication, c'est de
+en `main`, dimensionnelle dans la couche de restitution. Ce n'est pas de la duplication, c'est de
 l'adaptation à l'usage. C'est exactement ce que l'architecture en couches (fiche 01) rend
 possible.
 
@@ -33,9 +33,9 @@ possible.
 - Conséquences observables : les migrations successives d'ajustement (contraintes ajoutées
   après coup, tables d'association créées puis supprimées comme lieu ↔ structure
   administrative) témoignent d'un modèle découvert en marchant plutôt que conçu.
-- `dataviz` : des vues matérialisées construites au besoin par dashboard, sans modèle
-  dimensionnel — chaque nouvelle question métier redéclenche du SQL ad hoc au lieu de
-  réutiliser des dimensions partagées.
+- `dataviz` (vues Metabase supprimées en décembre 2026, V208, #2053) : des vues construites
+  au besoin par dashboard, sans modèle dimensionnel — chaque nouvelle question métier
+  redéclenchait du SQL ad hoc au lieu de réutiliser des dimensions partagées.
 
 ## Mise en place sur ce projet
 
@@ -77,7 +77,7 @@ erDiagram
   jsonb est légitime en bronze et pour `audit_trail`, pas pour porter des attributs métier
   requêtés).
 
-### 3. Un modèle dimensionnel pour `dataviz`
+### 3. Un modèle dimensionnel pour la restitution analytique (si le besoin revient)
 
 Plutôt que des vues ad hoc par dashboard, un petit schéma en étoile :
 
@@ -89,7 +89,7 @@ fait_activite  (accompagnements/postes par structure × territoire × temps)
 fait_presence  (snapshots mensuels des structures — lien fiche 09)
 ```
 
-- Chaque nouveau dashboard Metabase **réutilise** ces dimensions au lieu de recoder les
+- Chaque nouveau tableau de bord **réutilise** ces dimensions au lieu de recoder les
   jointures territoire/temps — cohérence des chiffres entre dashboards garantie par
   construction (deux dashboards qui donnent deux totaux différents pour "structures par
   département" : c'est le symptôme classique de l'absence de modèle dimensionnel).
@@ -110,18 +110,18 @@ des migrations.
 1. Rétro-documenter `main` : diagramme Mermaid + fiches de granularité (2-3 jours, aucune
    modification de code).
 2. Écrire la convention de nommage/conception (1 page).
-3. Concevoir `dim_territoire` + `dim_temps` et refondre un dashboard Metabase dessus comme
-   pilote.
+3. Si un besoin de restitution revient : concevoir `dim_territoire` + `dim_temps` et y
+   adosser un premier tableau de bord pilote.
 
 ## Pièges connus
 
 - **Dénormaliser `main` "pour la perf"** : les volumes ici ne le justifient pas ; la
-  dénormalisation appartient à `dataviz`. Un `main` dénormalisé rend le MDM (fiche 04)
+  dénormalisation appartient à la couche de restitution. Un `main` dénormalisé rend le MDM (fiche 04)
   ingérable.
 - **Le diagramme d'inauguration** : fait une fois, jamais maintenu, faux au bout de 3 mois
   — pire que pas de diagramme. D'où la règle "même MR que la migration".
-- **Modéliser dans l'abstrait** : partir des questions réelles (les dashboards existants,
-  les requêtes MIN) — un modèle se valide contre des usages, pas contre l'élégance.
+- **Modéliser dans l'abstrait** : partir des questions réelles (les requêtes MIN, les
+  besoins de restitution exprimés) — un modèle se valide contre des usages, pas contre l'élégance.
 
 ## Aller plus loin
 
@@ -132,7 +132,7 @@ des migrations.
   Signal de bascule : si le nombre de sources dépasse la dizaine avec du churn.
 - **One Big Table (OBT)** : dénormalisation extrême en une table large par usage,
   popularisée par les entrepôts columnaires (BigQuery). Sur PostgreSQL row-store, sans
-  intérêt — nos vues matérialisées `dataviz` en sont l'équivalent pragmatique.
+  intérêt — des vues par usage en sont l'équivalent pragmatique.
 - **Modélisation par graphe** (Neo4j, pgRouting) : si un jour l'analyse porte sur le
   *réseau* (chaînes de coordination, parcours entre structures), un modèle graphe devient
   pertinent. PostgreSQL couvre les besoins actuels avec des CTE récursives.

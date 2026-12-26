@@ -2,7 +2,9 @@
 
 > **Statut** : Sections 1 (vue d'ensemble + architecture), 2a (structures), 2b (personnes), 2c (affectations) et "Historique des fixes" couvertes. **À compléter** : Section 3 (réconciliation aval), Section 5 (pièges détaillés). Pipeline d'enrichissement adresse : voir doc transverse [`enrichissement-sirene-ban.md`](enrichissement-sirene-ban.md).
 >
-> **Questions métier ouvertes** : voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) (Q10-Q13).
+> **Questions métier ouvertes** : voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) (Q10, Q12, Q13).
+>
+> ⚠️ **Périmé sur l'extraction et le géocodage (note du 2026-11-02)** : le DAG télécharge désormais les aidants en stock complet, puis filtre sur `updated_at_ac` (`stage_aidants`), et non plus par `?updated_at__gte=`. Le filtre BAN passe par le code postal normalisé : la dérivation de `code_insee` décrite plus bas est abandonnée. La structure est écrite dans `main.structure_administrative`, sans `dispositif_programmes_nationaux`. Vue à jour : [`aidants-connect-metier.md`](aidants-connect-metier.md).
 
 ## Vue d'ensemble
 
@@ -102,7 +104,7 @@ contraintes UNIQUE du nouveau modèle (`siret`, `structure_ac_id`, …).
 
 ### Schéma cible — `main.structure`
 
-Schéma commun aux 4 sources. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible--mainstructure).
+Schéma commun aux 4 sources. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible-mainstructure).
 
 ### Comportement par champ — Aidants Connect sur `main.structure`
 
@@ -187,7 +189,7 @@ L'INSERT batch tente d'abord ; les structures qui conflictent passent dans la CT
 
 ### Schéma cible — `main.personne`
 
-Schéma commun aux 3 sources qui écrivent. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible--mainpersonne).
+Schéma commun aux 3 sources qui écrivent. Description complète et migrations : voir [`coop.md`](coop.md#schéma-cible-mainpersonne).
 
 ### Comportement par champ — AC sur `main.personne`
 
@@ -252,7 +254,7 @@ V043 a DROP `is_active_ac` de `main.personne` (la colonne n'existe plus). La dé
 
 ### Schéma cible — `main.personne_affectations`
 
-Schéma commun aux 3 sources. Description complète et migrations (V014, V019, V042, V043) : voir [`coop.md`](coop.md#schéma-cible--mainpersonne_affectations).
+Schéma commun aux 3 sources. Description complète et migrations (V014, V019, V042, V043) : voir [`coop.md`](coop.md#schéma-cible-mainpersonne_affectations).
 
 ### Comportement par champ — AC sur `main.personne_affectations`
 
@@ -268,7 +270,7 @@ Schéma commun aux 3 sources. Description complète et migrations (V014, V019, V
 **`est_active`**
 - INSERT : `u.get("is_active_ac", True)` — TRUE par défaut si le payload ne fournit pas le champ.
 - UPDATE : réécrit à chaque run (ON CONFLICT DO UPDATE SET est_active = EXCLUDED.est_active).
-- Règle métier : reflète l'état courant côté AC. Quand un aidant est désactivé, la ligne reste en base mais `est_active = FALSE` — les vues aval (`api.aidants_connect`, `dataviz.structures_employeuses`) filtrent via `WHERE est_active = TRUE`.
+- Règle métier : reflète l'état courant côté AC. Quand un aidant est désactivé, la ligne reste en base mais `est_active = FALSE` — la vue aval `api.aidants_connect` filtre via `WHERE est_active = TRUE`.
 
 **Déduplication intra-batch**
 - Avant l'INSERT, dictionnaire Python clé `(structure_id, personne_id, type, source)`, dernière ligne gagne.

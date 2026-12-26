@@ -5,43 +5,48 @@
 
 ## En quelques mots
 
-La cartographie nationale regroupe tous les lieux de médiation numérique du pays en un seul référentiel mis à jour quotidiennement. Ces lieux proviennent de multiples sources (dispositifs nationaux, collectivités locales) que nous unifions, nettoyons et enrichissons pour alimenter la [cartographie publique](https://carto.beta.gouv.fr).
+Le **fichier national** recense les lieux de médiation numérique décrits par les réseaux et partenaires (France Services, associations, collectivités…). L'entrepôt le recharge chaque nuit dans le registre des lieux, à côté des lieux déclarés dans la Coop et de ceux gérés dans MIN.
+
+Ce fichier n'est donc plus la liste de tous les lieux du pays : **depuis le 27 octobre 2026, il ne contient plus ceux de la Coop ni ceux de MIN**, que le registre détient déjà. La carte publique affiche le contenu du registre, quelle que soit l'origine du lieu.
 
 ## Quelles données ramenées ?
 
-Lieux de médiation numérique agrégés depuis les sources tierces (Hinaura, Fredo, Paca, Paris, etc.), normalisés et dédupliqués, enrichis avec l'identité légale (numéro SIRET via INSEE) et la géolocalisation (adresse précise via BAN), puis chargés dans la base entrepôt pour alimenter la cartographie publique. Chaque lieu peut être identifié par plusieurs sources — nous les unifions au lieu de créer des doublons.
+Environ 12 800 lieux : nom, adresse, coordonnées de contact, horaires, services, publics accueillis, modalités d'accès, et l'identifiant national de chaque lieu.
 
 ## D'où viennent les données ?
 
-Source unique : [mednum-cli](https://github.com/anct-cartographie-nationale/mednum-cli) — outil maintenu par ANCT qui agrège les données des sources tierces. Le dataspace l'exécute chaque jour à 1h du matin via la chaîne de validation automatisée.
+Le fichier est publié sur data.gouv par l'outil national mednum-cli, qui agrège et dédoublonne lui-même les sources partenaires. L'entrepôt le télécharge chaque nuit à 1 h, via la chaîne de validation automatisée. Il n'exécute plus mednum-cli et n'ajoute pas d'enrichissement au moment de l'import : l'adresse et son code commune viennent du fichier.
 
 ## Règles métier importantes
 
-1. **Identifiant unique par lieu** : Un lieu peut être répertorié par Coop, par les Conseillers Numériques, ou par la cartographie. Nous les unifions plutôt que de créer des doublons.
-2. **Visibilité publique** : Une structure absente du nouvel import quotidien est masquée automatiquement de la carte publique (mais conservée en base pour traçabilité).
-3. **Filtrage des identifiants trop longs** : Les lieux dont l'identifiant technique dépasse un seuil (2 000 octets) sont rejetés pour éviter une cascade d'erreurs. Ils sont tracés pour investigation auprès de la source.
-4. **Désactivation Paca/Paris** : À chaque mise à jour quotidienne, les sources régionales Paca et Paris sont temporairement désactivées de la cartographie nationale, avec possible réassociation si elles sont présentes le lendemain. *Raison métier à clarifier (Q8).*
+### Ce qu'on sait d'un lieu n'est pas ce qu'on a décidé pour lui
 
-## Évolutions récentes (avril 2026)
+Le fichier national peut mettre à jour les **informations** d'un lieu, mais il ne décide de son **affichage** que pour les lieux que personne n'a jamais gérés :
 
-- **Géolocalisation robuste** (27 avril) — ~512 lieux étaient envoyés dans le mauvais département par un rattrapage d'adresse trop permissif. Désormais le rattrapage n'est déclenché que si la source n'a pas fourni de coordonnées.
-- **Structures sans adresse réparées** (13 avril) — 1 374 structures invisibles sur la carte à cause d'adresse manquante. Trois causes corrigées en 3 phases.
-- **Identifiants trop longs filtrés** (20 avril) — La déduplication produisait des identifiants de plusieurs milliers d'octets → toute la mise à jour quotidienne échouait. Désormais filtrés et tracés pour investigation.
-- **Conflits d'intégration corrigés** (13 avril) — L'intégration des structures pouvait échouer lors de fusion de doublons. Réécriture en traitement étape par étape.
-- **Traçabilité ajoutée** (13 avril) — Possibilité de relier chaque entrée de la cartographie source à la structure consolidée pour diagnostiquer les rejets. Nouveau rapport de suivi.
-- **Lecture d'adresse robuste** (20 avril) — Numéros type "21bis" correctement séparés, codes postaux et codes INSEE normalisés.
+| Lieu | Informations | Affichage sur la carte |
+|---|---|---|
+| **Externe** (jamais géré dans la Coop ni dans MIN) | Mises à jour par le fichier | Présent au fichier = affiché ; absent = retiré, sans être effacé |
+| **Géré dans MIN** | Mises à jour par le fichier s'il est plus récent | Décidé dans MIN uniquement |
+| **Déclaré dans la Coop** | Jamais écrites par le fichier | Décidé dans la Coop ou dans MIN |
 
-## Questions ouvertes côté métier
+Le fichier ne fait jamais réapparaître un lieu supprimé.
 
-- **Q7** — Lien diagnostique temporairement orphelin quand un doublon est supprimé par le traitement aval. Intentionnel ou à corriger ?
-- **Q8** — Raison précise de la désactivation Paca/Paris à chaque mise à jour quotidienne. Conflit de source ou isolation transitoire ?
-- **Q9** — Qui ajoute / maintient les transformers mednum-cli ? Faut-il documenter le contrat pour éviter qu'un nouveau transformer casse l'import dataspace ?
+### Rapprocher plutôt que dupliquer
 
-Voir [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md) pour le contexte complet.
+Chaque lieu du fichier est comparé au registre avant toute création. Une mémoire des rapprochements déjà établis garde le lien avec les lieux de la Coop sortis du fichier, ce qui évite de les recréer en double. Chaque jour, un traitement propose de nouveaux rapprochements entre lieux de la Coop et lieux du fichier ; une partie est validée par un humain dans MIN.
+
+### L'information la plus récente gagne, avec une limite connue
+
+Quand le fichier est plus récent qu'une fiche, c'est tout le bloc d'informations du lieu qui est réécrit, et non champ par champ. Une information absente du fichier peut donc effacer celle qu'on connaissait ; seule l'adresse est protégée. Cette limite est constatée et non corrigée.
+
+### Contrôles à l'import
+
+- **Volume** : l'import s'arrête si le fichier contient beaucoup moins de lieux qu'attendu (moins de 80 % des lieux externes), pour qu'un fichier tronqué ne retire pas des milliers de lieux de la carte.
+- **Rejets** : un lieu sans code commune, ou dont l'identifiant dépasse 2 000 octets, n'est pas intégré. Il est conservé à part pour investigation.
 
 ## Pour aller plus loin
 
+- Pourquoi un lieu s'affiche ou non, et délais de mise à jour : [guide support](../regles/cycle-de-vie-lieux-personnes-support.md)
+- Règles détaillées : [`cycle-de-vie-lieux-personnes.md`](../regles/cycle-de-vie-lieux-personnes.md)
 - Documentation technique : [`cartographie-nationale.md`](cartographie-nationale.md)
-- Pipeline d'enrichissement adresse (MR en cours) : `ENRICHISSEMENT_ADRESSE.md`
-- Questions métier en cours : [`questions-metier-en-cours.md`](../../chantiers/questions-metier/questions-metier-en-cours.md)
-- Historique global : [`../CHANGELOG-metier.md`](../../../CHANGELOG-metier.md)
+- Historique global : [`CHANGELOG-metier.md`](https://gitlab.com/incubateur-territoires/startups/data-space-societe-numerique/scripts/-/blob/main/CHANGELOG-metier.md)

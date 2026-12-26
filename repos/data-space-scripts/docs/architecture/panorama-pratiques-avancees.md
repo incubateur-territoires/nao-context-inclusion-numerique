@@ -74,7 +74,7 @@ dimensionnel partagé** (fiche 10) et le dictionnaire (fiche 07) : des dimension
 et des définitions écrites éliminent l'essentiel des divergences.
 
 **Signal de bascule.** Des définitions de métriques contestées de façon récurrente malgré
-le modèle dimensionnel ; ou plus de ~3 consommateurs différents (Metabase + API + rapports)
+le modèle dimensionnel ; ou plus de ~3 consommateurs différents (outil de restitution + API + rapports)
 recalculant les mêmes indicateurs. Premier pas léger : un fichier `metriques.md` normatif
 (définition + SQL de référence par indicateur) — un semantic layer en markdown, qui capture
 80 % de la valeur.
